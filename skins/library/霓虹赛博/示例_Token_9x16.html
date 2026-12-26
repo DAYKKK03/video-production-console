@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>霓虹赛博 · Token 9:16 示例</title>
+<!--
+参考 dashi-animationstyle 的「霓虹赛博」实测页，按 1080×1920 重排。
+MIT License
+
+Copyright (c) 2026 Dashi AI Lab（《大师的AI小灶》）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+  html, body { margin: 0; background: #05030f; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #stage canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script src="timeline.js"></script>
+<script src="动效部件.js"></script>
+<script>
+'use strict';
+
+const W = 1080, H = 1920;
+const CX = W / 2, TAU = Math.PI * 2;
+const STAGE = { left: 36, right: 1044, top: 180, bottom: 1520, center: 850 };
+const SUB = { left: 58, right: 1022, top: 1680, bottom: 1760, y: 1720, width: 904 };
+const NOSUB = new URLSearchParams(location.search).get('nosub') === '1';
+const g = document.getElementById('c').getContext('2d');
+const 动效 = window.动效;
+
+const F_CN = '"PingFang SC", "Hiragino Sans GB", sans-serif';
+const F_COND = '"DIN Condensed", "Avenir Next Condensed", "PingFang SC", sans-serif';
+const F_MONO = 'Menlo, "PingFang SC", monospace';
+const C = {
+  sky: ['#05030f', '#120a2e', '#2a0b45'],
+  horizon: 'rgba(255,63,164,0.34)', grid: '#8a5cff', rain: '#a0c8ff',
+  line: '#b78cff', white: '#f2f8ff', yellow: '#f5e663',
+  a: '#d6177e', aEdge: '#ff3fa4', b: '#27e1ff', ink: '#061018', rec: '#ff3b5c',
+  panel: 'rgba(12,6,34,0.88)', muted: '#ad9ac7',
+};
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const progress = (t, start, duration) => clamp((t - start) / Math.max(0.001, duration));
+const out = 动效.ease.outCubic;
+const back = (p) => 动效.ease.outBack(p, 1.25);
+const asArray = (v) => Array.isArray(v) ? v : [];
+const string = (v) => typeof v === 'string' ? v : '';
+const cn = (size, weight = 700) => `${weight} ${size}px ${F_CN}`;
+const mono = (size, weight = 600) => `${weight} ${size}px ${F_MONO}`;
+const num = (size) => `700 ${size}px ${F_COND}`;
+
+const TL = window.TL ?? {};
+const CUES = asArray(TL.cues).filter((cue) => cue && string(cue.text)).map((cue) => ({
+  ...cue, show: cue.show ?? cue.start ?? 0, hide: cue.hide ?? cue.end ?? Infinity,
+})).sort((a, b) => a.show - b.show);
+const SHOT_SOURCE = asArray(TL.shots).filter(Boolean);
+const DURATION = Number.isFinite(TL.duration) ? Math.max(0, TL.duration) :
+  Math.max(0, ...SHOT_SOURCE.map((s) => s.end ?? s.start ?? 0), ...CUES.map((c) => Number.isFinite(c.hide) ? c.hide : c.show));
+const SHOTS = (SHOT_SOURCE.length ? SHOT_SOURCE : [{ id: 1, start: 0, end: DURATION, title: TL.title }])
+  .map((shot, index) => ({
+    ...shot, id: shot.id ?? index + 1, start: shot.start ?? 0,
+    end: shot.end ?? SHOT_SOURCE[index + 1]?.start ?? DURATION,
+    keywords: asArray(shot.keywords).filter((word) => string(word).trim()),
+  }));
+const HIGHLIGHTS = new Map(asArray(TL.highlights).filter((h) => h && string(h.text)).map((h) => [
+  h.text, h.role === 'B' ? 'B' : 'A',
+]));
+const SUB_KEYS = new Map(asArray(TL.emphasis).filter((word) => string(word)).map((word) => [word, 'accent']));
+for (const [word, role] of HIGHLIGHTS) SUB_KEYS.set(word, role);
+const SUB_WORDS = [...SUB_KEYS].sort((a, b) => b[0].length - a[0].length);
+const roleOf = (word) => HIGHLIGHTS.get(word);
+
+function markTime(word, fallback, end = false) {
+  const value = TL.marks?.[word];
+  const time = typeof value === 'number' ? value :
+    Array.isArray(value) ? value[end ? 1 : 0] ?? value[0] :
+    end ? value?.end ?? value?.start : value?.start;
+  return Number.isFinite(time) ? time : fallback;
+}
+function shotIndex(t) {
+  for (let i = SHOTS.length - 1; i > 0; i--) {
+    if (t >= SHOTS[i].start) return i;
+  }
+  return 0;
+}
+
+function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+function rgba(hex, alpha) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+function box(x, y, w, h, radius, fill) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, radius);
+  g.fillStyle = fill;
+  g.fill();
+}
+function line(x1, y1, x2, y2) {
+  g.moveTo(x1, y1);
+  g.lineTo(x2, y2);
+}
+function text(s, x, y, font, color, align = 'center', maxWidth) {
+  g.save();
+  g.font = font;
+  g.textBaseline = 'middle';
+  g.textAlign = align;
+  g.fillStyle = color;
+  if (maxWidth === undefined) g.fillText(s, x, y);
+  else g.fillText(s, x, y, maxWidth);
+  g.restore();
+}
+function widthOf(s, font) {
+  g.save();
+  g.font = font;
+  const width = g.measureText(s).width;
+  g.restore();
+  return width;
+}
+function nLine(path, color = C.line, width = 3, alpha = 1) {
+  if (alpha <= 0) return;
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const opacity = g.globalAlpha * clamp(alpha);
+  g.beginPath();
+  path();
+  g.strokeStyle = color;
+  g.globalAlpha = opacity * 0.22;
+  g.lineWidth = width * 4;
+  g.stroke();
+  g.globalAlpha = opacity;
+  g.lineWidth = width;
+  g.stroke();
+  g.globalAlpha = opacity * 0.8;
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = Math.max(1, width * 0.35);
+  g.stroke();
+  g.restore();
+}
+function nBox(x, y, w, h, col = C.line, p = 1, alpha = 1, radius = 22) {
+  if (p <= 0) return;
+  g.save();
+  const length = 2 * (w + h);
+  if (p < 1) g.setLineDash([length * p, length]);
+  nLine(() => g.roundRect(x, y, w, h, radius), col, 2.5, alpha);
+  g.restore();
+}
+function nText(s, x, y, size, color, options = {}) {
+  g.save();
+  g.globalAlpha *= options.alpha ?? 1;
+  g.font = options.font ?? cn(size, 900);
+  g.textAlign = options.align ?? 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = color;
+  g.shadowBlur = options.glow ?? size * 0.3;
+  g.fillStyle = color;
+  g.fillText(s, x, y, options.maxWidth ?? 880);
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,0.82)';
+  g.fillText(s, x, y, options.maxWidth ?? 880);
+  g.restore();
+}
+function roleColor(role) {
+  return role === 'A' ? C.aEdge : role === 'B' ? C.b : C.line;
+}
+function labelBlock(word, x, y, w, h, role, alpha = 1, size = 48) {
+  if (alpha <= 0) return;
+  g.save();
+  g.globalAlpha *= clamp(alpha);
+  box(x - w / 2, y - h / 2, w, h, 15, role === 'A' ? C.a : role === 'B' ? C.b : C.panel);
+  nBox(x - w / 2, y - h / 2, w, h, roleColor(role), 1, 0.52, 15);
+  text(word, x, y, cn(size, 800), role === 'B' ? C.ink : C.white, 'center', w - 26);
+  g.restore();
+}
+
+// 雨夜背景。夜空与城市只缓存一次，网格、雨和城市位移由 t 计算。
+const HORIZON = 1240;
+const SKY = canvas(W, H);
+{
+  const x = SKY.getContext('2d');
+  const sky = x.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, C.sky[0]);
+  sky.addColorStop(0.43, C.sky[1]);
+  sky.addColorStop(HORIZON / H, C.sky[2]);
+  sky.addColorStop((HORIZON + 12) / H, '#080413');
+  sky.addColorStop(1, '#030208');
+  x.fillStyle = sky;
+  x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(CX, HORIZON, 0, CX, HORIZON, 745);
+  glow.addColorStop(0, C.horizon);
+  glow.addColorStop(0.45, rgba(C.grid, 0.12));
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+}
+const CITY = (() => {
+  const city = canvas(W + 464, 480);
+  const x = city.getContext('2d');
+  let seed = 21;
+  const rand = () => 动效.hash(++seed);
+  let bx = 0, i = 0;
+  while (bx < city.width) {
+    const w = 48 + rand() * 78, h = 94 + rand() * 366, y = city.height - h;
+    x.fillStyle = '#0b0622';
+    x.fillRect(bx, y, w, h);
+    x.fillStyle = i % 3 ? rgba(C.aEdge, 0.45) : rgba(C.b, 0.40);
+    x.fillRect(bx, y, w, 2);
+    for (let yy = y + 14; yy < city.height - 20; yy += 26) {
+      for (let xx = bx + 8; xx < bx + w - 12; xx += 18) {
+        const k = rand();
+        if (k > 0.74) {
+          x.fillStyle = k > 0.94 ? rgba(C.b, 0.50) : rgba(C.yellow, 0.28);
+          x.fillRect(xx, yy, 7, 11);
+        }
+      }
+    }
+    bx += w + 6;
+    i++;
+  }
+  return city;
+})();
+function drawBackground(t) {
+  g.drawImage(SKY, 0, 0);
+  const offset = (t * 14) % CITY.width;
+  g.drawImage(CITY, -offset, HORIZON - CITY.height);
+  g.drawImage(CITY, CITY.width - offset, HORIZON - CITY.height);
+  g.save();
+  g.lineWidth = 2;
+  g.strokeStyle = C.grid;
+  for (let i = 0; i < 16; i++) {
+    const u = ((i + t * 1.1) % 16) / 16;
+    const y = lerp(HORIZON, H, u * u);
+    g.globalAlpha = (0.10 + 0.45 * u) * (1 - 0.7 * progress(y, 1570, 350));
+    g.beginPath();
+    line(0, y, W, y);
+    g.stroke();
+  }
+  const fades = g.createLinearGradient(0, HORIZON, 0, H);
+  fades.addColorStop(0, rgba(C.grid, 0.20));
+  fades.addColorStop(0.60, rgba(C.grid, 0.30));
+  fades.addColorStop(1, rgba(C.grid, 0.06));
+  g.strokeStyle = fades;
+  g.globalAlpha = 1;
+  g.beginPath();
+  for (let j = -13; j <= 13; j++) line(CX + j * 23, HORIZON, CX + j * 230, H);
+  g.stroke();
+  g.restore();
+}
+function drawHud(t, shot) {
+  g.save();
+  g.beginPath();
+  g.rect(0, 140, W, H - 140);
+  g.clip();
+  nText(String(shot.id).padStart(2, '0'), 66, 161, 40, C.line, {
+    font: num(40), align: 'left', glow: 12, maxWidth: 62,
+  });
+  text(string(shot.title) || string(TL.title), 142, 161, mono(23), C.white, 'left', 510);
+  const seconds = Math.floor(t);
+  const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const secs = String(seconds % 60).padStart(2, '0');
+  const fps = Number.isFinite(TL.fps) && TL.fps > 0 ? TL.fps : 30;
+  const frames = String(Math.floor((t - seconds) * fps)).padStart(2, '0');
+  text(`${LOG_NAME}  ${mins}:${secs}:${frames}`, 1012, 161, mono(21), C.muted, 'right', 310);
+  g.save();
+  g.fillStyle = C.rec;
+  g.globalAlpha = 动效.blink(t, { period: 1, duty: 0.6 });
+  g.beginPath();
+  g.arc(714, 161, 5, 0, TAU);
+  g.fill();
+  g.restore();
+
+  g.save();
+  g.strokeStyle = rgba(C.line, 0.50);
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const [x, y, sx, sy] of [[42, 197, 1, 1], [1038, 197, -1, 1], [42, 1504, 1, -1], [1038, 1504, -1, -1]]) {
+    g.moveTo(x, y + sy * 34);
+    g.lineTo(x, y);
+    g.lineTo(x + sx * 34, y);
+  }
+  g.stroke();
+  g.restore();
+  g.restore();
+}
+
+const SUB_BAND = canvas(W, 224);
+{
+  const x = SUB_BAND.getContext('2d');
+  const gradient = x.createLinearGradient(0, 0, 0, SUB_BAND.height);
+  gradient.addColorStop(0, 'rgba(5,3,15,0)');
+  gradient.addColorStop(0.30, 'rgba(5,3,15,0.92)');
+  gradient.addColorStop(0.73, 'rgba(5,3,15,0.92)');
+  gradient.addColorStop(1, 'rgba(5,3,15,0)');
+  x.fillStyle = gradient;
+  x.fillRect(0, 0, W, SUB_BAND.height);
+}
+function subtitleRuns(s) {
+  const runs = [];
+  let pos = 0;
+  let plain = '';
+  while (pos < s.length) {
+    const match = SUB_WORDS.find(([word]) => s.startsWith(word, pos));
+    if (match) {
+      if (plain) runs.push({ word: plain });
+      plain = '';
+      const [word, role] = match;
+      runs.push({ word, role });
+      pos += word.length;
+    } else {
+      plain += s[pos++];
+    }
+  }
+  if (plain) runs.push({ word: plain });
+  return runs;
+}
+
+function drawSubtitle(t) {
+  if (NOSUB) return;
+  g.drawImage(SUB_BAND, 0, 1608);
+  const index = CUES.findIndex((c) => t >= c.show && t < c.hide);
+  if (index < 0) return;
+  const cue = CUES[index];
+  const joined = index > 0 && CUES[index - 1].hide >= cue.show - 0.001;
+
+  g.save();
+  g.beginPath();
+  g.rect(SUB.left, SUB.top, SUB.right - SUB.left, SUB.bottom - SUB.top);
+  g.clip();
+  g.font = cn(62, 900);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+
+  // 用画字时的分段、字体和色块留白一起量宽，再整体缩放；裁切兜住字体回退或光晕的外沿。
+  const runs = subtitleRuns(cue.text);
+  let width = 0, left = 0, right = 0;
+  let halfHeight = 36;
+  for (const run of runs) {
+    const m = g.measureText(run.word);
+    run.block = run.role === 'A' || run.role === 'B';
+    const pad = run.block ? 10 : 0;
+    run.x = width + pad;
+    run.width = m.width + pad * 2;
+    left = Math.min(left, run.x - (m.actualBoundingBoxLeft ?? 0));
+    right = Math.max(right, run.x + (m.actualBoundingBoxRight ?? m.width));
+    halfHeight = Math.max(halfHeight, m.actualBoundingBoxAscent ?? 0, m.actualBoundingBoxDescent ?? 0);
+    width += run.width;
+  }
+  right = Math.max(right, width);
+  const scale = Math.min(1, SUB.width / Math.max(1, right - left), 36 / halfHeight);
+  g.translate(CX - (left + right) / 2 * scale, SUB.y);
+  g.scale(scale, scale);
+  g.globalAlpha = joined ? 1 : out(progress(t, cue.show, 0.10));
+  for (const run of runs) {
+    if (run.block) box(run.x - 10, -36, run.width, 72, 9, run.role === 'A' ? C.a : C.b);
+    g.fillStyle = run.role === 'B' ? C.ink : run.role === 'accent' ? C.yellow : C.white;
+    g.shadowColor = run.role === 'accent' ? rgba(C.yellow, 0.46) : 'transparent';
+    g.shadowBlur = run.role === 'accent' ? 8 : 0;
+    g.fillText(run.word, run.x, 0);
+    g.shadowBlur = 0;
+  }
+  g.restore();
+}
+
+// 转场以相邻镜头的开始秒数为准。主体剪裁在摄像机变换之前固定。
+function clipStage() {
+  g.beginPath();
+  g.rect(STAGE.left, STAGE.top, STAGE.right - STAGE.left, STAGE.bottom - STAGE.top);
+  g.clip();
+}
+function fxBefore(t, shot, cut) {
+  let z = 动效.zoom(t, shot.start, { rate: 0.01 });
+  let anchorY = STAGE.center;
+  if (cut?.kind === '钻入') {
+    if (t < cut.time) {
+      z *= 1 + 3.5 * 动效.ease.inCubic(progress(t, cut.time - 0.30, 0.30));
+      anchorY = cut.anchorY ?? STAGE.center;
+    } else {
+      z *= lerp(0.82, 1, out(progress(t, cut.time, 0.35)));
+    }
+  }
+  if (cut?.kind === '推移') {
+    const shift = 动效.push(t, [cut.time], { W, H, d: 0.46 });
+    if (shift) g.translate(shift.dx, shift.dy);
+  }
+  if (cut?.kind === '故障') {
+    const { dx, dy } = 动效.shake(t, cut.time, { d: 0.16, amp: 8 });
+    g.translate(dx, dy);
+  }
+  g.translate(CX, anchorY);
+  g.scale(z, z);
+  g.translate(-CX, -anchorY);
+}
+function fxAfter(t, cut) {
+  动效.particles(g, t, { kind: '雨', n: 140, color: C.rain, area: [0, 0, W, H], alpha: 0.17 });
+  const tearDuration = 0.14;
+  if (cut?.kind === '故障' && Math.abs(t - cut.time) < tearDuration) {
+    g.save();
+    clipStage();
+    动效.glitch(g, t, [cut.time], { d: tearDuration, colors: [C.aEdge, C.b], dx: 96, bands: 14 });
+    g.restore();
+  }
+  动效.bloom(g, { alpha: 0.4 });
+  动效.scan(g, { alpha: 0.16, vignette: 0.48 });
+  if (t < 0.30) {
+    const p = out(progress(t, 0, 0.30));
+    const h = H * (1 - p) / 2;
+    g.fillStyle = '#05030f';
+    g.fillRect(0, 0, W, h);
+    g.fillRect(0, H - h, W, h);
+    g.fillStyle = rgba(C.white, 0.8 * (1 - p));
+    g.fillRect(0, h - 3, W, 6);
+    g.fillRect(0, H - h - 3, W, 6);
+  }
+}
+
+function tube(s, x, y, t, at, options = {}) {
+  const { size = 120, color = C.line, family = F_CN, maxWidth = 770, step = 0.045, times } = options;
+  const chars = [...s];
+  if (!chars.length) return;
+  const font = `900 ${size}px ${family}`;
+  const width = chars.reduce((sum, ch) => sum + widthOf(ch, font), (chars.length - 1) * size * 0.08);
+  const fitted = size * Math.min(1, maxWidth / Math.max(1, width));
+  动效.neonText(g, t, s, x, y, times ?? at, { size: fitted, family, color, step, glow: Math.min(43, fitted * 0.4), d: 0.25 });
+}
+
+// Token 示例的镜头区。前四镜沿用原版动作链，后四镜按时间线补成霓虹场景。
+const LOG_NAME = 'TOKEN.LOG';
+const TRANSITIONS = {
+  2: { kind: '推移' },
+  3: { kind: '钻入', anchorY: 960 },
+  5: { kind: '推移' },
+  7: { kind: '钻入', anchorY: 900 },
+};
+const EX = string(TL.example?.text) || SHOTS[0].keywords[0] || '';
+const EX_CHARS = [...EX];
+const TOKENS = asArray(TL.example?.tokens).filter((word) => string(word)).slice(0, 8);
+const ROWS = asArray(TL.data).filter((row) => row && string(row.text)).slice(0, 12);
+const CHARS = asArray(TL.chars).filter(Boolean);
+
+function panel(x, y, w, h, reveal = 1, opacity = 1) {
+  g.save();
+  g.globalAlpha *= opacity;
+  box(x, y, w, h, 28, C.panel);
+  nBox(x, y, w, h, C.line, reveal, 0.88, 28);
+  g.restore();
+}
+function promptCard(x, y, scale = 1, alpha = 1, outline = false) {
+  if (alpha <= 0 || scale <= 0) return;
+  g.save();
+  g.translate(x, y);
+  g.scale(scale, scale);
+  g.globalAlpha *= clamp(alpha);
+  if (outline) {
+    nBox(-412, -80, 824, 160, C.line, 1, 1, 24);
+  } else {
+    panel(-412, -80, 824, 160);
+    nLine(() => line(-376, -42, -376, 42), C.yellow, 3, 0.82);
+    text(EX, 18, 1, cn(47, 800), C.white, 'center', 705);
+  }
+  g.restore();
+}
+
+function chat(t, shot) {
+  const open = markTime('打开', 0.76);
+  const ping = markTime('聊天框', 1.60);
+  const cueId = asArray(shot.cues)[1];
+  const spoken = CHARS.filter((ch) => ch.cue === cueId);
+  const starts = markTime('例句', 2.23);
+  const ends = markTime('例句', 4.26, true);
+  const count = spoken.length ? spoken.filter((ch) => ch.start <= t + 0.02).length :
+    Math.floor(EX_CHARS.length * progress(t, starts, ends - starts));
+  const done = EX_CHARS.length > 0 && count >= EX_CHARS.length;
+  const reveal = out(progress(t, Math.min(open - 0.25, shot.start + 0.44), 0.72));
+  const flash = t < ping ? 0.57 : 1 - 0.55 * Math.sin(progress(t, ping, 0.24) * Math.PI * 2) ** 2;
+  const x = 106, y = 318, w = 868, h = 1002;
+  panel(x, y, w, h, Math.max(0.03, reveal), Math.max(0.16, reveal) * flash);
+  if (reveal <= 0) return;
+
+  nLine(() => line(x + 25, y + 140, x + w - 25, y + 140), C.line, 2, reveal * 0.70);
+  text('AI 助手', x + 55, y + 73, cn(46, 800), C.white, 'left', 260);
+  g.save();
+  g.globalAlpha = reveal * (0.42 + 0.58 * 动效.blink(t, { period: 1.6, smooth: true }));
+  g.fillStyle = '#3dff9a';
+  g.beginPath();
+  g.arc(x + 264, y + 74, 7, 0, TAU);
+  g.fill();
+  g.restore();
+
+  const bubble = back(progress(t, ping + 0.16, 0.42));
+  if (bubble > 0) {
+    g.save();
+    g.translate(x + 52, 660);
+    g.scale(bubble, bubble);
+    box(0, -61, 548, 122, 26, rgba(C.line, 0.20));
+    nBox(0, -61, 548, 122, C.line, 1, 0.36, 26);
+    text('有什么可以帮你？', 32, 0, cn(48), C.white, 'left', 480);
+    g.restore();
+  }
+
+  const inputX = x + 35, inputY = 1018, inputW = w - 70;
+  box(inputX, inputY, inputW, 180, 22, 'rgba(5,3,15,0.86)');
+  nBox(inputX, inputY, inputW, 180, done ? C.yellow : C.line, 1, reveal * 0.82);
+  const typed = EX_CHARS.slice(0, count).join('');
+  const typingFont = cn(48, 800), limit = inputW - 94;
+  text(typed, inputX + 34, inputY + 57, typingFont, C.white, 'left', limit);
+  if (!done && 动效.blink(t, { period: 0.5, duty: 0.56 })) {
+    const caret = inputX + 39 + Math.min(limit, widthOf(typed, typingFont));
+    box(caret, inputY + 35, 7, 45, 2, C.yellow);
+  }
+  const sendX = inputX + inputW - 62, sendY = inputY + 132;
+  nLine(() => {
+    g.moveTo(sendX - 19, sendY - 15);
+    g.lineTo(sendX + 24, sendY);
+    g.lineTo(sendX - 19, sendY + 15);
+    g.closePath();
+  }, done ? C.yellow : C.line, 3, done ? 1 : 0.45);
+  if (done) {
+    nLine(() => {
+      line(sendX - 53, sendY, sendX - 44, sendY + 8);
+      line(sendX - 44, sendY + 8, sendX - 29, sendY - 7);
+    }, C.yellow, 3, 1);
+  }
+}
+
+function prompt(t, shot) {
+  const y = lerp(1110, 574, back(progress(t, shot.start, 0.50)));
+  const most = CHARS.find((ch) => ch.text === '最' && ch.start >= shot.start && ch.start < shot.end)?.start ?? shot.start + 1.5;
+  for (let k = 4; k >= 1; k--) {
+    const p = out(progress(t, most - 0.26 + k * 0.07, 0.39));
+    promptCard(CX, y - 38 * k * p, 1 - 0.048 * k, p * (0.43 - k * 0.07), true);
+  }
+  promptCard(CX, y);
+  const labelAt = markTime('提示词', 6.80);
+  const chars = CHARS.filter((ch) => ch.start >= labelAt - 0.012).slice(0, 3);
+  const times = chars.map((ch) => ch.start);
+  tube('提示词', CX, 870, t, labelAt, { size: 173, color: C.yellow, times: times.length === 3 ? times : undefined });
+  tube('PROMPT', CX, 1092, t, markTime('Prompt', 7.28), { size: 122, family: F_COND, step: 0.043 });
+  const rule = out(progress(t, shot.start + 0.20, 0.52)) * 342;
+  nLine(() => line(CX - rule, 987, CX + rule, 987), C.line, 2, 0.47);
+}
+
+function receive(t) {
+  const at = markTime('接收到', 8.12);
+  const y = 960, radius = 197;
+  const arrived = at + 0.32;
+  const hit = Math.sin(Math.PI * progress(t, arrived, 0.43));
+  panel(CX - radius, y - radius, radius * 2, radius * 2);
+  for (let i = 0; i < 6; i++) {
+    for (const side of [-1, 1]) {
+      const pos = (i - 2.5) * 58;
+      const light = 0.36 + 0.64 * 动效.blink(t, { period: 0.87, ph: i * 0.14 + side * 0.20, smooth: true });
+      nLine(() => {
+        line(CX + pos, y + side * (radius + 3), CX + pos, y + side * (radius + 52));
+        line(CX + side * (radius + 3), y + pos, CX + side * (radius + 52), y + pos);
+      }, C.line, 3.6, light);
+    }
+  }
+  nText('AI', CX, y + 8, 170, hit > 0.60 ? C.yellow : C.line, { font: num(170), glow: 25 + hit * 37 });
+  const p = 动效.anticipate(progress(t, at - 0.15, 0.53));
+  const q = clamp(p);
+  promptCard(CX + Math.sin(q * Math.PI) * 132, lerp(491, y, p), 0.84 * (1 - q * 0.86), 1 - progress(q, 0.74, 0.26));
+  if (t >= arrived) {
+    const scan = progress(t, arrived, 0.27);
+    if (scan < 1) {
+      const sy = lerp(y - radius + 12, y + radius - 12, scan);
+      nLine(() => line(CX - radius + 14, sy, CX + radius - 14, sy), C.yellow, 3, 0.8);
+    }
+    nText('RECEIVED ✓', CX, 1295, 43, C.yellow, { font: mono(43), alpha: out(progress(t, arrived, 0.15)), glow: 15 });
+  }
+}
+
+function tokenTiles(t, split, numbersAt, colorAt, y0, origins = []) {
+  TOKENS.forEach((word, i) => {
+    const targetY = y0 + Math.floor(i / 4) * 226 + 动效.sway(t, i * 0.9, { dy: 7 }).dy;
+    const targetX = 209 + i % 4 * 220;
+    const p = progress(t, split + i * 0.035, 0.36);
+    const from = origins[i];
+    const alpha = out(p);
+    if (!from && alpha <= 0) return;
+    const x = from ? lerp(from.x, targetX, back(p)) : targetX;
+    const y = from ? lerp(from.y, targetY, back(p)) : targetY + (1 - alpha) * 22;
+    const role = alpha >= 0.86 && t >= colorAt + i * 0.025 ? roleOf(word) : undefined;
+
+    g.save();
+    g.globalAlpha = alpha;
+    box(x - 92, y - 55, 184, 110, 15, role === 'A' ? C.a : role === 'B' ? C.b : C.panel);
+    nBox(x - 92, y - 55, 184, 110, roleColor(role), 1, 0.63, 15);
+    g.globalAlpha = from ? from.alpha : alpha;
+    const size = from ? lerp(60, 51, alpha) : 51;
+    const width = from ? lerp(from.width, 158, alpha) : 158;
+    text(word, x, y, cn(size, 800), role === 'B' ? C.ink : C.white, 'center', width);
+    g.globalAlpha = out(progress(t, numbersAt + i * 0.04, 0.19));
+    text(String(i + 1).padStart(2, '0'), x, y - 88, mono(26), C.line);
+    g.restore();
+  });
+}
+
+function splitTokens(t, shot) {
+  const scanAt = markTime('分词器', 9.70), splitAt = markTime('拆分', 10.38);
+  const numberAt = markTime('更小的单位', 10.90);
+  const enter = out(progress(t, shot.start, 0.35));
+  const dissolve = out(progress(t, splitAt, 0.30));
+  const scan = progress(t, scanAt, splitAt - scanAt);
+  const scanX = lerp(154, 926, 动效.ease.inOutCubic(scan));
+  tube('分词器', CX, 391, t, scanAt, { size: 119, color: C.yellow });
+
+  const origins = [];
+  for (let start = 0; start < TOKENS.length; start += 4) {
+    const row = TOKENS.slice(start, start + 4), y = 658 + start / 4 * 226;
+    const font = cn(60, 800);
+    const widths = row.map((word) => widthOf(word, font));
+    const width = widths.reduce((sum, item) => sum + item, 0);
+    const scale = Math.min(1, 725 / Math.max(1, width));
+    let x = CX - width * scale / 2;
+
+    if (dissolve < 1) panel(118, y - 65, 844, 130, 1, enter * (1 - dissolve));
+    widths.forEach((item, i) => {
+      const w = item * scale;
+      origins.push({ x: x + w / 2, y, width: Math.max(1, w), alpha: enter });
+      if (i > 0 && x < scanX && t >= scanAt && dissolve < 1) {
+        nLine(() => {
+          line(x, y - 67, x, y - 48);
+          line(x, y + 48, x, y + 67);
+        }, C.yellow, 2.6, 0.90 * (1 - dissolve));
+      }
+      x += w;
+    });
+  }
+  if (t >= scanAt && t < splitAt + 0.14) {
+    nLine(() => line(scanX, 543, scanX, 989), C.yellow, 4, 0.95 * (1 - dissolve));
+  }
+  tokenTiles(t, splitAt, numberAt, splitAt + 0.25, 658, origins);
+  const total = out(progress(t, numberAt + 0.26, 0.36));
+  if (total > 0) {
+    nText(`× ${TOKENS.length} TOKENS`, CX, 1212, 107, C.yellow, { font: num(107), alpha: total, glow: 31 });
+  }
+}
+
+function defineToken(t, shot) {
+  const labelAt = markTime('Token', 13.38);
+  const pulseAt = markTime('最小的语言碎片', 12.06);
+  text('最小的语言碎片', CX, 405, cn(57, 800), C.white, 'center', 800);
+  tokenTiles(t, shot.start - 0.40, shot.start - 0.40, shot.start - 0.40, 685);
+  const power = out(progress(t, pulseAt, 0.38));
+  const span = power * 398;
+  nLine(() => {
+    g.moveTo(CX - span, 1023);
+    g.lineTo(CX - span, 1067);
+    g.lineTo(CX + span, 1067);
+    g.lineTo(CX + span, 1023);
+  }, C.line, 2.8, power * (0.75 + 0.25 * 动效.blink(t, { period: 1.4, smooth: true })));
+  tube('TOKEN', CX, 1228, t, labelAt, { size: 144, family: F_COND, color: C.yellow, step: 0.033 });
+}
+
+const FIRST = asArray(TL.highlights).find((h) => h?.role === 'A' && string(h.text))?.text ?? '成都';
+const SECOND = asArray(TL.highlights).find((h) => h?.role === 'B' && string(h.text))?.text ?? '旅行';
+const paired = (row) => [FIRST, SECOND].every((word) => row[word] ?? row.text.includes(word));
+
+function dataText(word, x, y, firstOn = false, secondOn = false) {
+  const parts = [];
+  let rest = word;
+  while (rest) {
+    const hits = [[FIRST, firstOn ? 'A' : undefined], [SECOND, secondOn ? 'B' : undefined]]
+      .map(([key, role]) => ({ key, role, index: role ? rest.indexOf(key) : -1 }))
+      .filter((hit) => hit.index >= 0).sort((a, b) => a.index - b.index);
+    if (!hits.length) {
+      parts.push({ text: rest });
+      break;
+    }
+    const { key, role, index } = hits[0];
+    if (index) parts.push({ text: rest.slice(0, index) });
+    parts.push({ text: key, role });
+    rest = rest.slice(index + key.length);
+  }
+  const font = cn(34, 700);
+  const widths = parts.map((part) => widthOf(part.text, font) + (part.role ? 12 : 0));
+  const width = widths.reduce((sum, item) => sum + item, 0);
+  g.save();
+  g.translate(x, y);
+  const scale = Math.min(1, 354 / Math.max(1, width));
+  g.scale(scale, scale);
+  let left = -width / 2;
+  parts.forEach((part, i) => {
+    if (part.role) box(left, -24, widths[i], 48, 6, part.role === 'A' ? C.a : C.b);
+    text(part.text, left + (part.role ? 6 : 0), 0, font, part.role === 'B' ? C.ink : C.white, 'left');
+    left += widths[i];
+  });
+  g.restore();
+}
+
+function database(t, shot, matching) {
+  const firstOn = matching && t >= markTime(FIRST, 16.56);
+  const secondOn = matching && t >= markTime(SECOND, 16.98);
+  const matchAt = markTime('常常在一起出现', 17.97);
+  const searchAt = markTime('翻找', 15.68);
+  const headerAt = matching ? shot.start + 0.06 : markTime('海量数据', 15.02);
+  tube(matching ? '词的共现' : '海量数据', CX, 338, t, headerAt, { size: 115, color: C.yellow });
+
+  panel(86, 445, 908, 812, 1, 0.88);
+  nLine(() => line(CX, 488, CX, 1212), C.line, 2, 0.41);
+  let rank = 0;
+  ROWS.forEach((row, i) => {
+    const x = i % 2 === 0 ? 312 : 768, y = 530 + Math.floor(i / 2) * 125;
+    const on = paired(row);
+    const matched = matching && on ? out(progress(t, matchAt + rank++ * 0.08, 0.24)) : 0;
+    const enter = matching ? 1 : out(progress(t, shot.start + 0.08 + i * 0.075, 0.34));
+    const dim = matching && !on ? 1 - 0.62 * out(progress(t, matchAt + 0.13, 0.42)) : 1;
+    const dy = (1 - enter) * 24;
+    if (enter <= 0) return;
+    g.save();
+    g.globalAlpha = enter * dim;
+    box(x - 194, y - 45 + dy, 388, 90, 12, matched > 0 ? rgba(C.line, 0.14 + 0.18 * matched) : 'rgba(5,3,15,0.72)');
+    nBox(x - 194, y - 45 + dy, 388, 90, matched > 0 ? C.yellow : C.line, 1, 0.28 + 0.63 * matched, 12);
+    dataText(row.text, x, y + dy, firstOn, secondOn);
+    g.restore();
+  });
+
+  if (!matching && t >= searchAt) {
+    const p = progress(t, searchAt, 0.40);
+    const y = lerp(488, 1211, 动效.ease.inOutCubic(p));
+    nLine(() => line(105, y, 975, y), C.yellow, 3.5, 0.85);
+    nText('扫描数据', CX, 1350, 48, C.yellow, { glow: 15 });
+  }
+  if (matching && t >= matchAt) {
+    const alpha = out(progress(t, matchAt, 0.28));
+    nText(`${ROWS.filter(paired).length} / ${ROWS.length}  同句出现`, CX, 1350, 57, C.yellow, { alpha, glow: 18 });
+  }
+}
+
+function inference(t, shot) {
+  const inferAt = markTime('推断', 19.20);
+  const resultAt = markTime('旅行的需求', 20.20);
+  const join = out(progress(t, inferAt - 0.08, 0.43));
+  const result = out(progress(t, resultAt, 0.35));
+  const left = lerp(303, 390, join), right = W - left;
+  labelBlock(FIRST, left, 535 + join * 60, 237, 117, 'A', 1, 67);
+  labelBlock(SECOND, right, 535 + join * 60, 237, 117, 'B', 1, 67);
+
+  const stem = lerp(715, 911, join);
+  nLine(() => {
+    g.moveTo(left, 670);
+    g.lineTo(left, 735);
+    g.lineTo(CX, 809);
+    g.lineTo(right, 735);
+    g.lineTo(right, 670);
+    line(CX, 809, CX, Math.max(809, stem));
+    if (stem > 878) {
+      g.moveTo(CX - 22, stem - 24);
+      g.lineTo(CX, stem);
+      g.lineTo(CX + 22, stem - 24);
+    }
+  }, C.line, 3.7, join);
+  nText('推断', CX, 380, 89, C.line, { alpha: out(progress(t, shot.start, 0.32)), glow: 27 });
+  panel(118, 973, 844, 276, Math.max(0.12, result), 0.48 + 0.52 * result);
+  tube('旅行需求', CX, 1105, t, resultAt, { size: 133, color: C.yellow, step: 0.045 });
+  if (result > 0) {
+    const p = back(result);
+    g.save();
+    g.translate(CX, 1342);
+    g.scale(p, p);
+    nLine(() => {
+      g.arc(0, 0, 38, 0, TAU);
+      g.moveTo(-16, 1);
+      g.lineTo(-4, 14);
+      g.lineTo(19, -14);
+    }, C.yellow, 4, result);
+    g.restore();
+  }
+}
+
+const SCENES = [
+  chat, prompt, receive, splitTokens, defineToken,
+  (t, shot) => database(t, shot, false),
+  (t, shot) => database(t, shot, true),
+  inference,
+];
+function drawScene(t, shot, index) {
+  (SCENES[index] ?? inference)(t, shot);
+}
+
+const CUTS = SHOTS.slice(1).map((shot, i) => {
+  const config = TRANSITIONS[i + 1];
+  return { time: shot.start, kind: '故障', ...config };
+});
+function render(t) {
+  动效.resetCtx(g);
+  const index = shotIndex(t);
+  const shot = SHOTS[index];
+  const cut = CUTS.reduce((closest, c) => {
+    const distance = Math.abs(t - c.time);
+    return distance < (closest ? Math.abs(t - closest.time) : 0.35) ? c : closest;
+  }, null);
+  drawBackground(t);
+  g.save();
+  clipStage();
+  fxBefore(t, shot, cut);
+  drawScene(t, shot, index);
+  g.restore();
+  g.save();
+  fxAfter(t, cut);
+  g.restore();
+  drawHud(t, shot);
+  drawSubtitle(t);
+}
+
+window.DURATION = DURATION;
+window.ready = false;
+window.seek = (t) => render(clamp(Number.isFinite(t) ? t : 0, 0, DURATION));
+const fonts = [cn(62, 900), cn(48, 800), num(96), mono(23)];
+Promise.all(fonts.map((font) => document.fonts?.load?.(font, '字幕 AI 012')))
+  .catch(() => {})
+  .then(() => {
+    window.seek(0);
+    window.ready = true;
+  });
+</script>
+</body>
+</html>

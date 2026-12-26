@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>胡泊电影科普 · 9:16 竖屏动态母版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px; height: 1920px; overflow: hidden;
+    background: #09090b;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #09090b; }
+  .layer { position: absolute; inset: 0; overflow: hidden; display: none; pointer-events: none; z-index: 10; }
+  #media-backdrop { position: absolute; inset: 0; overflow: hidden; display: none; pointer-events: none; z-index: 5; background: #09090b; }
+  #media-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: center center; }
+  #media-grade { position: absolute; inset: 0; pointer-events: none; }
+  .grain {
+    position: absolute; inset: 0; pointer-events: none; z-index: 80; opacity: 0.05;
+    background-image: radial-gradient(rgba(255,255,255,0.22) 0.5px, transparent 0.5px);
+    background-size: 4px 4px;
+  }
+  #top-progress {
+    position: absolute; top: 0; left: 0; height: 4px; width: 100%; z-index: 85;
+    background: linear-gradient(90deg, #9e5f34, #e2b278);
+    transform-origin: left center; transform: scaleX(0);
+  }
+  #subtitle {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 168px; z-index: 90;
+    max-width: 920px; text-align: center;
+    font-size: 36px; font-weight: 500; letter-spacing: 0.04em; line-height: 1.45;
+    color: rgba(255, 255, 255, 0.94);
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.80), 0 1px 3px rgba(0, 0, 0, 0.94);
+    white-space: normal; word-break: keep-all;
+  }
+  #subtitle.on-light {
+    color: rgba(24, 26, 30, 0.92);
+    text-shadow: 0 1px 12px rgba(255, 255, 255, 0.95), 0 1px 2px rgba(255, 255, 255, 0.85);
+  }
+  .k-char { display: inline-block; will-change: transform, opacity; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920" style="display:none"></canvas>
+  <div id="media-backdrop">
+    <img id="media-img" alt="">
+    <div id="media-grade"></div>
+  </div>
+  <div id="top-progress"></div>
+
+  <!-- 镜 00（黄金 0~1.8s 开场）：午夜琥珀 · 电影撞击大字 + 光束横扫 -->
+  <div id="scene-hook" class="layer" style="background-color:#08080a;background-image:radial-gradient(ellipse 76% 52% at 50% 46%, #211a13 0%, #100d0b 54%, #070709 100%);">
+    <div id="hook-code" style="position:absolute;inset:-140px 0 0 0;opacity:0.16;filter:blur(1.8px);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:19px;line-height:2.2;color:#d6b48c;padding:120px 80px;white-space:pre;"></div>
+    <div id="hook-beam" style="position:absolute;top:0;bottom:0;width:360px;background:linear-gradient(90deg,transparent,rgba(226,178,120,0.18),rgba(255,232,198,0.28),rgba(226,178,120,0.14),transparent);transform:skewX(-18deg);"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, transparent 26%, rgba(0,0,0,0.74) 100%);"></div>
+    <div id="hook-center" style="position:absolute;top:50%;left:50%;text-align:center;width:88%;">
+      <div style="display:inline-flex;align-items:center;gap:12px;padding:8px 22px;border:1px solid rgba(226,178,120,0.34);border-radius:999px;background:rgba(28,22,16,0.72);color:#e2b278;font-size:21px;letter-spacing:0.14em;margin-bottom:44px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#e2b278;display:inline-block;"></span>
+        <span id="hook-kicker-text">DEEP INSIGHT · 01</span>
+      </div>
+      <div id="hook-title" style="font-family:'Songti SC','STSong','Noto Serif SC',serif;font-size:112px;font-weight:900;color:#f7f5f0;line-height:1.22;text-shadow:0 18px 54px rgba(0,0,0,0.72);"></div>
+      <div id="hook-accent-bar" style="width:150px;height:3px;background:linear-gradient(90deg,transparent,#e2b278,transparent);margin:38px auto 30px;"></div>
+      <div id="hook-sub" style="font-size:32px;font-weight:500;letter-spacing:0.06em;color:rgba(232,226,216,0.82);line-height:1.5;"></div>
+    </div>
+  </div>
+
+  <!-- 镜 01：影棚布光 · 实体卡片对照 + 数字滚轮 -->
+  <div id="scene-cards" class="layer" style="background:radial-gradient(ellipse at 26% 18%, #f4f5f7 0%, #e1e4e8 52%, #c9ced4 100%);">
+    <div style="position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,0.48) 0%,rgba(0,0,0,0.12) 100%);"></div>
+    <div style="position:absolute;top:185px;left:92px;right:92px;display:flex;justify-content:space-between;align-items:baseline;">
+      <div><span id="c-num-l" style="font-family:'Helvetica Neue','DIN Condensed',sans-serif;font-size:144px;font-weight:700;letter-spacing:-0.05em;color:#272c35;">01</span><span id="c-unit-l" style="font-size:30px;color:#5a6270;margin-left:8px;">常规</span></div>
+      <div><span id="c-num-r" style="font-family:'Helvetica Neue','DIN Condensed',sans-serif;font-size:144px;font-weight:700;letter-spacing:-0.05em;color:#1b4f72;">02</span><span id="c-unit-r" style="font-size:30px;color:#5a6270;margin-left:8px;">高阶</span></div>
+    </div>
+    <div id="cards-rule" style="position:absolute;top:398px;left:0;right:0;height:2px;background:rgba(40,46,56,0.26);transform-origin:left center;"></div>
+    <div id="card-left" style="position:absolute;top:444px;left:84px;width:434px;height:520px;background:linear-gradient(160deg,#ffffff,#eef0f3);border-radius:10px;box-shadow:26px 38px 65px rgba(20,25,35,0.22),0 2px 6px rgba(0,0,0,0.08);padding:40px;">
+      <div style="width:14px;height:14px;border-radius:50%;background:#323842;margin:0 auto 24px;"></div>
+      <div style="font-size:19px;letter-spacing:0.18em;color:#838b98;margin-bottom:12px;">CONVENTIONAL</div>
+      <div id="c-title-l" style="font-size:40px;font-weight:700;color:#1f242d;line-height:1.25;"></div>
+      <div id="c-line-l" style="margin-top:18px;height:3px;width:52px;background:#1f242d;transform-origin:left center;"></div>
+      <p id="c-body-l" style="margin-top:20px;font-size:25px;line-height:1.68;color:#555d6b;"></p>
+      <div id="c-foot-l" style="position:absolute;bottom:0;left:0;right:0;height:102px;background:linear-gradient(135deg,#234e70,#1a3b56);border-radius:0 0 10px 10px;padding:24px 32px;color:#fff;font-size:24px;font-weight:600;display:flex;align-items:center;"></div>
+    </div>
+    <div id="card-right" style="position:absolute;top:724px;right:80px;width:444px;height:520px;background:linear-gradient(160deg,#fdfcf9,#ece8df);border-radius:10px;box-shadow:28px 42px 72px rgba(20,25,35,0.24),0 2px 6px rgba(0,0,0,0.08);padding:40px;">
+      <div style="width:14px;height:14px;border-radius:50%;background:#8c5a2b;margin:0 auto 24px;"></div>
+      <div id="c-badge-r" style="display:inline-block;background:#1d2129;color:#f5f5f7;padding:6px 14px;font-size:19px;font-weight:600;letter-spacing:0.08em;margin-bottom:18px;">核心洞察</div>
+      <div id="c-title-r" style="font-size:40px;font-weight:700;color:#1f242d;line-height:1.25;"></div>
+      <p id="c-body-r" style="margin-top:20px;font-size:25px;line-height:1.68;color:#555d6b;"></p>
+      <div id="c-foot-r" style="position:absolute;bottom:34px;left:36px;right:36px;padding:15px 14px;background:#c58b4e;color:#fff;font-size:23px;font-weight:600;border-radius:4px;text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- 镜 02：午夜深炭 · 3D 透视终端 + 实时打字机 -->
+  <div id="scene-terminal" class="layer" style="background-color:#0a0a0c;background-image:radial-gradient(ellipse 68% 42% at 50% 90%, rgba(197,139,78,0.25) 0%, rgba(20,17,14,0.88) 54%, #0a0a0c 100%);">
+    <div style="position:absolute;top:270px;left:68px;right:68px;perspective:1300px;">
+      <div id="term-plane" style="transform-style:preserve-3d;">
+        <div id="t-meta" style="font-size:22px;color:rgba(226,178,120,0.68);margin-bottom:20px;letter-spacing:0.06em;"></div>
+        <div id="t-reply" style="font-size:32px;line-height:1.75;color:rgba(240,244,248,0.88);margin-bottom:44px;min-height:112px;"></div>
+        <div style="background:rgba(20,22,26,0.88);border:1px solid rgba(226,178,120,0.28);border-radius:26px;padding:42px 38px;box-shadow:0 36px 90px rgba(0,0,0,0.72),inset 0 1px 0 rgba(255,255,255,0.08);">
+          <div id="t-prompt" style="font-size:35px;line-height:1.65;color:#f5f7fa;font-weight:500;min-height:140px;"></div>
+          <div style="margin-top:34px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;color:rgba(255,255,255,0.48);font-size:22px;">
+            <div style="display:flex;gap:16px;align-items:center;">
+              <span id="t-chip" style="padding:6px 14px;border:1px solid rgba(226,178,120,0.26);border-radius:8px;color:rgba(226,178,120,0.92);">深度推演</span>
+              <span id="t-mode">思维陪练模式</span>
+            </div>
+            <div id="t-orb" style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#e2b278,#8f5b28);box-shadow:0 0 24px rgba(214,161,101,0.52);"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="position:absolute;bottom:320px;left:96px;right:96px;height:1px;background:linear-gradient(90deg,transparent,rgba(214,166,109,0.34),transparent);"></div>
+  </div>
+
+  <!-- 镜 03：纪录片景深 · 文献摘录动态高亮 -->
+  <div id="scene-doc" class="layer" style="background:#e9eaec;">
+    <div id="doc-bg" style="position:absolute;inset:-80px 0 0 0;padding:130px 84px;filter:blur(5.2px);opacity:0.42;color:#222;user-select:none;"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%, rgba(255,255,255,0.12) 0%, rgba(215,218,224,0.62) 100%);"></div>
+    <div id="doc-card" style="position:absolute;top:50%;left:50%;width:920px;background:rgba(255,255,255,0.97);border-radius:10px;padding:56px 52px;box-shadow:0 34px 90px rgba(15,20,30,0.18),0 4px 14px rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.07);">
+      <div id="doc-tag" style="display:inline-block;background:#1f2329;color:#fff;font-size:20px;letter-spacing:0.12em;padding:6px 14px;margin-bottom:26px;">核心摘录</div>
+      <div id="doc-quote" style="font-family:'Songti SC','STSong','Noto Serif SC',serif;font-size:44px;font-weight:700;color:#14171c;line-height:1.52;margin-bottom:34px;"></div>
+      <div id="doc-chips" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;"></div>
+    </div>
+  </div>
+
+  <!-- 镜 04：午夜暗房 · 宋体大字金句逐字弹入 -->
+  <div id="scene-serif" class="layer" style="background-color:#09090b;background-image:radial-gradient(ellipse at 50% 45%, #1f1914 0%, #100e0c 55%, #080809 100%);">
+    <div id="serif-code" style="position:absolute;inset:-100px 0 0 0;opacity:0.14;filter:blur(2.2px);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:20px;line-height:2.1;color:#d6b48c;padding:120px 92px;overflow:hidden;"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, transparent 25%, rgba(0,0,0,0.70) 100%);"></div>
+    <div id="serif-box" style="position:absolute;top:50%;left:50%;text-align:center;width:88%;">
+      <div id="serif-rule" style="width:64px;height:2px;background:rgba(214,166,109,0.88);margin:0 auto 38px;"></div>
+      <div id="serif-main" style="font-family:'Songti SC','STSong','Noto Serif SC',serif;font-size:144px;font-weight:900;color:#f4f5f3;letter-spacing:-0.01em;line-height:1.18;text-shadow:0 16px 48px rgba(0,0,0,0.65);"></div>
+      <div id="serif-sub" style="margin-top:28px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:32px;letter-spacing:0.12em;color:rgba(225,222,216,0.78);"></div>
+    </div>
+  </div>
+
+  <div id="subtitle"></div>
+  <div class="grain"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+(() => {
+  'use strict';
+  const TL = window.TL || {};
+  const DURATION = (Number.isFinite(TL.duration) && TL.duration > 0) ? TL.duration : (Number.isFinite(window.DURATION) && window.DURATION > 0 ? window.DURATION : 15);
+  window.DURATION = DURATION;
+  const PARAMS = new URLSearchParams((typeof window !== 'undefined' && window.location) ? window.location.search : '');
+  const NOSUB = PARAMS.get('nosub') === '1';
+  const PACE = TL.pace || PARAMS.get('pace') || 'fast';
+
+  const CUES = Array.isArray(TL.cues) ? TL.cues : [];
+  const RAW_SHOTS = (Array.isArray(TL.shots) && TL.shots.length)
+    ? TL.shots
+    : [{ id: 1, start: 0, end: DURATION, title: TL.title || '深度科普', keywords: [] }];
+
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const outCubic = p => 1 - Math.pow(1 - clamp(p), 3);
+  const outBack = p => { const c = clamp(p); return 1 + 2.1 * Math.pow(c - 1, 3) + 1.1 * Math.pow(c - 1, 2); };
+  const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const byId = id => {
+    const el = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null;
+    if (el && !el.style) el.style = {};
+    return el || { style: {}, textContent: '', innerHTML: '', className: '' };
+  };
+
+  function cuesIn(start, end) {
+    const mid = (start + end) / 2;
+    const matched = CUES.filter(c => {
+      const s = c.show ?? c.start ?? 0, e = c.hide ?? c.end ?? DURATION;
+      return e > start + 0.05 && s < end - 0.05;
+    });
+    if (matched.length) return matched;
+    const near = CUES.find(c => (c.show ?? c.start ?? 0) <= mid && (c.hide ?? c.end ?? DURATION) >= mid);
+    return near ? [near] : [];
+  }
+
+  function shortTitle(text, maxLen = 10) {
+    const clean = String(text || '')
+      .replace(/[，。！？；：、“”‘’（）()]/g, ' ')
+      .replace(/^\s*[的了呢吗吧啊呀，,。]\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return '核心洞察';
+    return clean.length <= maxLen ? clean : clean.slice(0, maxLen).trim();
+  }
+
+  function fullSentenceAt(tMid, fallbackIdx = 0) {
+    const match = RAW_SHOTS.find(s => tMid >= s.start - 0.05 && tMid < s.end + 0.05);
+    if (match && match.title) return match.title;
+    return RAW_SHOTS[Math.min(RAW_SHOTS.length - 1, Math.max(0, fallbackIdx))]?.title || TL.title || '核心洞察';
+  }
+
+  function extractNumbers(text) {
+    const m = String(text || '').match(/\d+(?:\.\d+)?%?/g) || [];
+    return Array.from(new Set(m)).slice(0, 2);
+  }
+
+  const BEAT_MAX = PACE === 'calm' ? 4.8 : (PACE === 'standard' ? 3.6 : 2.6);
+  const BEATS = [];
+
+  if (DURATION >= 4.5 && !RAW_SHOTS.some(s => s.kind || s.scene)) {
+    const b1 = Math.min(1.65, DURATION * 0.25);
+    const b2 = Math.min(3.45, DURATION * 0.55);
+    const b3 = Math.min(5.40, DURATION * 0.85);
+    const kwsAll = Array.isArray(TL.emphasis) ? TL.emphasis : [];
+    const s0 = RAW_SHOTS[0] || { title: TL.title || '深度拆解', keywords: [] };
+    const s1 = RAW_SHOTS[1] || s0;
+    const s2 = RAW_SHOTS[2] || s1;
+    const s3 = RAW_SHOTS[3] || s2;
+    const kwOf = (s, fb1, fb2) => {
+      const arr = Array.isArray(s?.keywords) && s.keywords.length ? s.keywords : [];
+      return [arr[0] || fb1, arr[1] || fb2];
+    };
+    BEATS.push({
+      start: 0, end: b1, kind: 'hook_impact',
+      title: s0.title || TL.title || '深度拆解',
+      sub: TL.title || '第一性原理 · 认知升级',
+      kws: kwOf(s0, kwsAll[0] || '核心真相', kwsAll[1] || '关键误区'),
+      scues: [{ text: s0.title || '' }],
+      image: s0.image || '',
+    });
+    BEATS.push({
+      start: b1, end: b2, kind: 'studio_cards',
+      title: s1.title || s0.title,
+      sub: s2.title || s1.title,
+      kws: [
+        (s1.keywords && s1.keywords[0]) || (s2.keywords && s2.keywords[0]) || kwsAll[0] || '常见误区',
+        (s2.keywords && s2.keywords[1]) || (s2.keywords && s2.keywords[0]) || kwsAll[1] || '高手解法',
+      ],
+      scues: [{ text: s1.title || '' }, { text: s2.title || s1.title || '' }],
+      image: s1.image || s0.image || '',
+    });
+    BEATS.push({
+      start: b2, end: b3, kind: '3d_terminal',
+      title: s2.title || s1.title,
+      sub: s3.title || s2.title,
+      kws: kwOf(s2, kwsAll[1] || '核心方法', kwsAll[2] || '深度拆解'),
+      scues: [{ text: s2.title || '' }, { text: s3.title || s2.title || '' }],
+      image: s2.image || s1.image || '',
+    });
+    let cursor = b3;
+    let cycleIdx = 2;
+    const cycle = ['studio_cards', '3d_terminal', 'doc_highlight', 'cinema_serif'];
+    while (cursor < DURATION - 0.15) {
+      const next = Math.min(DURATION, cursor + BEAT_MAX);
+      const mid = (cursor + next) / 2;
+      const shotIdx = Math.max(0, RAW_SHOTS.findIndex(s => mid >= s.start - 0.1 && mid < s.end + 0.1));
+      const shotMatch = RAW_SHOTS[shotIdx] || RAW_SHOTS[RAW_SHOTS.length - 1];
+      const nextShot = RAW_SHOTS[Math.min(RAW_SHOTS.length - 1, shotIdx + 1)] || shotMatch;
+      const isLast = next >= DURATION - 0.2;
+      const kind = isLast ? 'cinema_serif' : cycle[cycleIdx % cycle.length];
+      BEATS.push({
+        start: cursor, end: next, kind,
+        title: shotMatch?.title || fullSentenceAt(mid, shotIdx),
+        sub: nextShot?.title || shotMatch?.title || '',
+        kws: kwOf(shotMatch, kwsAll[cycleIdx % Math.max(1, kwsAll.length)] || '底层逻辑',
+          kwsAll[(cycleIdx + 1) % Math.max(1, kwsAll.length)] || '关键变量'),
+        scues: [{ text: shotMatch?.title || '' }, { text: nextShot?.title || '' }],
+        image: shotMatch?.image || '',
+      });
+      cursor = next;
+      cycleIdx++;
+    }
+  } else {
+    const cycle = ['studio_cards', '3d_terminal', 'doc_highlight', 'cinema_serif'];
+    RAW_SHOTS.forEach((shot, idx) => {
+      const kind = shot.kind || shot.scene || cycle[idx % cycle.length];
+      const sc = cuesIn(shot.start, shot.end);
+      BEATS.push({
+        start: shot.start, end: shot.end, kind,
+        title: shot.title || TL.title || '核心观点',
+        sub: sc[0]?.text || '',
+        kws: Array.isArray(shot.keywords) ? shot.keywords : (TL.emphasis || []).slice(0, 2),
+        scues: sc,
+      });
+    });
+  }
+
+  const imgFor = (tMid) => {
+    const s = RAW_SHOTS.find(x => tMid >= x.start - 0.05 && tMid < x.end + 0.05);
+    if (s && s.image) return s.image;
+    const imgs = (Array.isArray(TL.images) ? TL.images : []).filter(Boolean);
+    if (!imgs.length) return '';
+    const slot = Math.min(imgs.length - 1, Math.floor((tMid / Math.max(1, DURATION)) * imgs.length));
+    return imgs[slot] || '';
+  };
+  BEATS.forEach(b => { b.image = b.image || imgFor((b.start + b.end) / 2); });
+
+  const CODE_TEXT = [
+    '01 // SIGNAL_ENGINE :: kinetic_hook = active',
+    '02 // OBSERVE -> CONTRAST -> VERIFY -> INSIGHT',
+    '03 // ATTENTION_WINDOW_3S = 0.96',
+    '04 // MODEL_REASONING :: step_by_step = true',
+    '05 // PRINCIPLE: show_contrast_before_conclusion',
+    '06 // LOOP: hypothesis -> counterexample -> refine',
+  ].join('\n');
+  byId('hook-code').textContent = CODE_TEXT;
+  byId('serif-code').textContent = CODE_TEXT;
+
+  const chunks = CUES.length ? CUES.map(c => c.text) : [TL.title || '用第一性原理拆解复杂问题'];
+  const p1 = chunks.slice(0, Math.ceil(chunks.length / 3)).join('，') + '。';
+  const p2 = chunks.slice(Math.ceil(chunks.length / 3), Math.ceil(chunks.length * 2 / 3)).join('，') + '。';
+  const p3 = chunks.slice(Math.ceil(chunks.length * 2 / 3)).join('，') + '。';
+  byId('doc-bg').innerHTML = `
+    <div style="font-size:44px;font-weight:800;margin-bottom:28px;line-height:1.35;">${esc(TL.title || '深度科普观察笔记')}</div>
+    <p style="font-size:27px;line-height:2.0;margin-bottom:26px;">${esc(p1)}</p>
+    <p style="font-size:27px;line-height:2.0;margin-bottom:26px;">${esc(p2 || p1)}</p>
+    <p style="font-size:27px;line-height:2.0;">${esc(p3 || p1)}</p>
+  `;
+
+  const layers = {
+    hook_impact: byId('scene-hook'),
+    studio_cards: byId('scene-cards'),
+    '3d_terminal': byId('scene-terminal'),
+    doc_highlight: byId('scene-doc'),
+    cinema_serif: byId('scene-serif'),
+  };
+  const subEl = byId('subtitle');
+
+  function kineticSpans(text, localT, stepSec = 0.055, highlightWord = '') {
+    const chars = Array.from(String(text || ''));
+    const hlStart = highlightWord ? text.indexOf(highlightWord) : -1;
+    const hlEnd = hlStart >= 0 ? hlStart + highlightWord.length : -1;
+    return chars.map((ch, i) => {
+      const p = outBack((localT - i * stepSec) / 0.28);
+      const op = clamp((localT - i * stepSec) / 0.16);
+      const y = (1 - p) * 34;
+      const inHl = hlStart >= 0 && i >= hlStart && i < hlEnd;
+      const color = inHl ? 'color:#e2b278;' : '';
+      return `<span class="k-char" style="${color}opacity:${op.toFixed(3)};transform:translateY(${y.toFixed(1)}px)">${esc(ch)}</span>`;
+    }).join('');
+  }
+
+  window.seek = function seek(rawT) {
+    const t = clamp(Number(rawT) || 0, 0, DURATION);
+    byId('top-progress').style.transform = `scaleX(${(t / DURATION).toFixed(4)})`;
+
+    let idx = BEATS.findIndex(b => t >= b.start && t < b.end);
+    if (idx < 0) idx = BEATS.length - 1;
+    const item = BEATS[idx];
+    const localT = Math.max(0, t - item.start);
+    const beatDur = Math.max(0.25, item.end - item.start);
+    const prog = clamp(localT / beatDur);
+
+    const hasImg = Boolean(item.image);
+    const mediaBox = byId('media-backdrop');
+    const mediaImg = byId('media-img');
+    const mediaGrade = byId('media-grade');
+    const isLight = item.kind === 'studio_cards' || item.kind === 'doc_highlight';
+
+    if (hasImg) {
+      mediaBox.style.display = 'block';
+      if (mediaImg.getAttribute && mediaImg.getAttribute('src') !== item.image) {
+        mediaImg.src = item.image;
+      } else if (!mediaImg.getAttribute) {
+        mediaImg.src = item.image;
+      }
+      const kbScale = 1.03 + 0.11 * prog;
+      const kbX = ((idx % 2 === 0 ? -1 : 1) * (prog - 0.5) * 28).toFixed(1);
+      mediaImg.style.transform = `translateX(${kbX}px) scale(${kbScale.toFixed(4)})`;
+      if (isLight) {
+        mediaImg.style.filter = 'blur(4px) saturate(0.72) contrast(0.95) brightness(1.06)';
+        mediaImg.style.opacity = '0.32';
+        mediaBox.style.background = '#e6e8ec';
+        mediaGrade.style.background = 'radial-gradient(ellipse at 50% 45%, rgba(244,245,247,0.58) 0%, rgba(220,224,230,0.82) 100%)';
+      } else {
+        mediaImg.style.filter = 'contrast(1.08) saturate(0.84) brightness(0.68)';
+        mediaImg.style.opacity = '0.62';
+        mediaBox.style.background = '#09090b';
+        mediaGrade.style.background = 'radial-gradient(ellipse 75% 65% at 50% 45%, rgba(16,13,10,0.36) 0%, rgba(9,9,11,0.86) 100%)';
+      }
+    } else {
+      mediaBox.style.display = 'none';
+    }
+
+    for (const [k, el] of Object.entries(layers)) {
+      const active = k === item.kind;
+      el.style.display = active ? 'block' : 'none';
+      el.style.opacity = active ? '1' : '0';
+      if (active) {
+        el.style.background = hasImg ? 'transparent' : '';
+        el.style.backgroundImage = hasImg ? 'none' : '';
+        el.style.backgroundColor = hasImg ? 'transparent' : '';
+      }
+    }
+
+    const joined = item.scues.map(c => c.text).join('，') || item.title;
+    const kw1 = item.kws[0] || shortTitle(item.title, 6);
+    const kw2 = item.kws[1] || shortTitle(item.sub || joined, 6);
+
+    if (item.kind === 'hook_impact') {
+      const beamX = -380 + prog * 1700;
+      byId('hook-beam').style.transform = `translateX(${beamX.toFixed(1)}px) skewX(-18deg)`;
+      byId('hook-code').style.transform = `translateY(${(-prog * 64).toFixed(1)}px)`;
+      const zoom = 0.94 + 0.09 * outCubic(prog);
+      byId('hook-center').style.transform = `translate(-50%, -52%) scale(${zoom.toFixed(4)})`;
+      const parts = String(item.title || '').split(/[，,？?！!]/).map(s => s.trim()).filter(Boolean);
+      const kickerLead = parts.length >= 2 ? parts[0].slice(0, 16) : `KEY INSIGHT · ${shortTitle(TL.title || '深度科普', 10)}`;
+      const headline = shortTitle(parts.length >= 2 ? parts.slice(1).join('，') : item.title, 12);
+      byId('hook-kicker-text').textContent = kickerLead;
+      const titleEl = byId('hook-title');
+      titleEl.style.fontSize = headline.length <= 6 ? '124px' : (headline.length <= 9 ? '96px' : '78px');
+      titleEl.innerHTML = kineticSpans(headline, localT + 0.08, 0.042, kw1);
+      byId('hook-accent-bar').style.transform = `scaleX(${outCubic(localT / 0.45).toFixed(3)})`;
+      const subP = outCubic((localT - 0.25) / 0.45);
+      const hSub = byId('hook-sub');
+      hSub.textContent = (item.sub && item.sub !== headline) ? item.sub.slice(0, 20) : '深度拆解 · 打破直觉误区';
+      hSub.style.opacity = subP.toFixed(3);
+      hSub.style.transform = `translateY(${((1 - subP) * 18).toFixed(1)}px)`;
+    } else if (item.kind === 'studio_cards') {
+      const p1 = outBack(localT / 0.45);
+      const p2 = outBack((localT - 0.22) / 0.48);
+      const floatY = Math.sin(prog * Math.PI * 2) * 8;
+      const nums = extractNumbers(joined + ' ' + item.title);
+      const isPct1 = Boolean(nums[0] && nums[0].endsWith('%'));
+      const n1Target = nums[0] ? parseFloat(nums[0]) : Math.max(1, (idx - 1) * 2 + 1);
+      const n2Raw = nums[1] || (isPct1 && n1Target > 0 && n1Target < 100 ? `${100 - n1Target}%` : '');
+      const n2Target = n2Raw ? parseFloat(n2Raw) : Math.max(2, (idx - 1) * 2 + 2);
+      const roll = outCubic(localT / 0.65);
+      const fmtNum = (val, raw) => {
+        const cur = Math.round(val * roll);
+        if (raw && raw.endsWith('%')) return `${cur}%`;
+        return raw ? String(cur) : String(Math.max(1, cur)).padStart(2, '0');
+      };
+      byId('c-num-l').textContent = fmtNum(n1Target, nums[0]);
+      byId('c-num-r').textContent = fmtNum(n2Target, n2Raw);
+      byId('c-unit-l').textContent = isPct1 ? '第一步做反' : (nums[0] ? '' : '常规');
+      byId('c-unit-r').textContent = (isPct1 && !nums[1]) ? '高手解法' : (nums[1] ? '' : '高阶');
+      byId('c-title-l').textContent = shortTitle(kw1, 8);
+      byId('c-body-l').textContent = (item.scues[0]?.text || item.title).slice(0, 38);
+      byId('c-foot-l').textContent = shortTitle(item.title, 12);
+      byId('c-badge-r').textContent = `CONTRAST · 0${(idx % 9) + 1}`;
+      byId('c-title-r').textContent = shortTitle(kw2, 8);
+      byId('c-body-r').textContent = (item.scues[1]?.text || item.scues[0]?.text || joined).slice(0, 38);
+      byId('c-foot-r').textContent = shortTitle(item.scues[item.scues.length - 1]?.text || kw2, 13);
+
+      byId('cards-rule').style.transform = `scaleX(${outCubic(localT / 0.35).toFixed(3)})`;
+      byId('c-line-l').style.transform = `scaleX(${outCubic((localT - 0.18) / 0.35).toFixed(3)})`;
+      byId('card-left').style.transform =
+        `translateY(${((1 - p1) * 65 + floatY).toFixed(1)}px) rotate(${(-5 + (1 - p1) * -4 + prog * 1.2).toFixed(2)}deg)`;
+      byId('card-right').style.transform =
+        `translateY(${((1 - p2) * 85 - floatY).toFixed(1)}px) rotate(${(4 + (1 - p2) * 4.5 - prog * 1.2).toFixed(2)}deg)`;
+      byId('card-right').style.opacity = clamp((localT - 0.16) / 0.22).toFixed(3);
+      const wipe = outCubic((localT - 0.45) / 0.45) * 100;
+      byId('c-foot-r').style.clipPath = `inset(0 ${(100 - wipe).toFixed(1)}% 0 0)`;
+    } else if (item.kind === '3d_terminal') {
+      const p = outCubic(localT / 0.45);
+      const rotY = -10.5 + prog * 5.0;
+      const rotX = 6.5 - prog * 2.2;
+      byId('term-plane').style.transform =
+        `translateY(${((1 - p) * 42).toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+      const dots = '.'.repeat(1 + (Math.floor(localT * 4) % 3));
+      byId('t-meta').textContent = `已思考 · 逻辑拆解中${dots}`;
+      const lead = item.scues.length > 1 ? item.scues[0].text : (TL.title || '把复杂问题拆解成可验证的步骤');
+      const leadChars = Array.from(lead);
+      const leadShow = Math.max(4, Math.floor(leadChars.length * clamp(localT / 0.75)));
+      const hl = esc(kw1);
+      byId('t-reply').innerHTML = esc(leadChars.slice(0, leadShow).join('')).replace(
+        hl, `<span style="color:#e2b278;font-weight:600;">${hl}</span>`
+      );
+      const promptFull = (item.scues.length > 1 ? item.scues.slice(1).map(c => c.text).join('，') : joined).slice(0, 56);
+      const pChars = Array.from(promptFull);
+      const typed = Math.max(1, Math.floor(pChars.length * clamp((localT - 0.15) / Math.max(0.8, beatDur * 0.65))));
+      const cursorOn = Math.floor(localT * 5) % 2 === 0;
+      byId('t-prompt').innerHTML = esc(pChars.slice(0, typed).join('')) +
+        `<span style="display:inline-block;width:3px;height:34px;background:#e2b278;vertical-align:-6px;margin-left:4px;opacity:${cursorOn ? 1 : 0.15};"></span>`;
+      byId('t-chip').textContent = shortTitle(kw1, 8);
+      byId('t-mode').textContent = shortTitle(item.title, 10);
+      const orbScale = 0.94 + 0.12 * Math.sin(prog * Math.PI * 3);
+      byId('t-orb').style.transform = `scale(${orbScale.toFixed(3)})`;
+    } else if (item.kind === 'doc_highlight') {
+      byId('doc-bg').style.transform = `translateY(${(-prog * 52).toFixed(1)}px)`;
+      const p = outCubic(localT / 0.42);
+      const scale = 0.94 + 0.06 * p + prog * 0.03;
+      byId('doc-card').style.transform = `translate(-50%, -52%) scale(${scale.toFixed(4)})`;
+      byId('doc-tag').textContent = `${shortTitle(TL.title || '深度科普', 10)} · 关键证据`;
+      byId('doc-quote').textContent = (joined || item.title).slice(0, 58);
+      const w1 = outCubic((localT - 0.20) / 0.38) * 100;
+      const w2 = outCubic((localT - 0.44) / 0.38) * 100;
+      byId('doc-chips').innerHTML = `
+        <span style="background:#1c1f24;color:#ffffff;padding:12px 24px;font-size:36px;font-weight:700;border-radius:4px;clip-path:inset(0 ${(100 - w1).toFixed(1)}% 0 0);">${esc(shortTitle(kw1, 8))}</span>
+        <span style="background:#9e5f34;color:#ffffff;padding:12px 24px;font-size:36px;font-weight:700;border-radius:4px;clip-path:inset(0 ${(100 - w2).toFixed(1)}% 0 0);">${esc(shortTitle(kw2, 8))}</span>
+      `;
+    } else {
+      byId('serif-code').style.transform = `translateY(${(-prog * 56).toFixed(1)}px)`;
+      const scale = 0.94 + 0.08 * outCubic(prog);
+      byId('serif-box').style.transform = `translate(-50%, -54%) scale(${scale.toFixed(4)})`;
+      byId('serif-rule').style.transform = `scaleX(${outCubic(localT / 0.4).toFixed(3)})`;
+      const hero = shortTitle(kw1 || item.title, 6);
+      const serifMain = byId('serif-main');
+      serifMain.style.fontSize = hero.length <= 4 ? '156px' : (hero.length <= 6 ? '124px' : '96px');
+      serifMain.innerHTML = kineticSpans(hero, localT + 0.06, 0.055, '');
+      const subP = outCubic((localT - 0.28) / 0.45);
+      const sSub = byId('serif-sub');
+      sSub.textContent = (item.title && item.title !== hero) ? item.title.slice(0, 22) : 'deep insight · first principles';
+      sSub.style.opacity = subP.toFixed(3);
+    }
+
+    subEl.className = isLight ? 'on-light' : '';
+    if (NOSUB) {
+      subEl.style.opacity = '0';
+      subEl.innerHTML = '';
+    } else {
+      const cue = CUES.find(c => t >= (c.show ?? c.start ?? 0) && t < (c.hide ?? c.end ?? DURATION));
+      if (cue && cue.text) {
+        const cStart = cue.show ?? cue.start ?? 0;
+        const cEnd = cue.hide ?? cue.end ?? DURATION;
+        const cProg = clamp((t - cStart) / Math.max(0.2, cEnd - cStart));
+        const chars = Array.from(cue.text);
+        const lit = Math.max(1, Math.ceil(chars.length * clamp(cProg * 1.15)));
+        const dimColor = isLight ? 'rgba(24,26,30,0.45)' : 'rgba(255,255,255,0.52)';
+        subEl.innerHTML = `<span>${esc(chars.slice(0, lit).join(''))}</span><span style="color:${dimColor}">${esc(chars.slice(lit).join(''))}</span>`;
+        subEl.style.opacity = clamp((t - cStart) / 0.12).toFixed(3);
+      } else {
+        subEl.style.opacity = '0';
+        subEl.innerHTML = '';
+      }
+    }
+  };
+
+  window.seek(0);
+  window.ready = true;
+})();
+</script>
+</body>
+</html>

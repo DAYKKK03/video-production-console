@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扁平流程图 · Token 示例（9:16）</title>
+<!--
+  改编自 dashi-animationstyle 的扁平流程图。
+  https://github.com/chuspeeism/dashi-animationstyle
+
+MIT License
+
+Copyright (c) 2026 Dashi AI Lab（《大师的AI小灶》）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #fcf9ec; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #stage canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script src="timeline.js"></script>
+<script src="动效部件.js"></script>
+<script>
+'use strict';
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const FONT_HEAVY = '"MiSans", "Lantinghei SC", "PingFang SC", sans-serif';
+const FONT_BODY = '"MiSans", "PingFang SC", sans-serif';
+const font = (weight, size) => `${weight} ${size}px ${weight >= 800 ? FONT_HEAVY : FONT_BODY}`;
+const TL = window.TL ?? {};
+const NOSUB = /[?&]nosub=1(?:&|$)/.test(location.search);
+const C = {
+  bg: '#fcf9ec', paper: '#fffdf6', amber: '#fbbf2f', amber2: '#f7a30e', amberD: '#e08a06', amberL: '#fde7a0',
+  ring: '#efe8d6', shadow: '#efe3c2', ink: '#1a1410', ink2: '#2b241b', mute: '#7d7363', faint: '#b9b09c', text2: '#5f574a',
+  red: '#d41928', blue: '#2373ce', orange: '#ee8013', green: '#4f9d34', gold: '#d98e04', pill: '#f5eedb',
+};
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const outC = (p) => 1 - Math.pow(1 - p, 3);
+const inOutC = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const outBack = (p) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const inQ = (p) => p * p;
+const qb = (a, c, b, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;   // 二次贝塞尔
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(a, b, p) { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * p)).join(',')})`; }
+function rgba(h, a) { const [r, gg, b] = hex(h); return `rgba(${r},${gg},${b},${a})`; }
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+const wCache = new Map();
+function tw(s, f) { const k = f + '|' + s; let v = wCache.get(k); if (v === undefined) { g.save(); g.font = f; v = g.measureText(s).width; g.restore(); wCache.set(k, v); } return v; }
+function rrect(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function text(s, x, y, f, col, align = 'center', base = 'middle') { g.font = f; g.fillStyle = col; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); }
+// 弹出：scale 用 outBack，透明度更快到 1
+function popS(t, t0, d = 0.35) { return outBack(P(t, t0, d)); }
+function popA(t, t0, d = 0.35) { return P(t, t0, d * 0.45); }
+
+// ---------- 绘制部件 ----------
+function badge(x, y, n, s = 1, a = 1) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = C.amber;
+  g.beginPath(); g.moveTo(20, -15); g.lineTo(42, 0); g.lineTo(20, 15); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill();
+  text(String(n), 0, 2, font(900, 34), '#ffffff');
+  g.restore();
+}
+
+function arrow(x0, y0, cx, cy, x1, y1, p, w = 18) {
+  if (p <= 0) return;
+  const N = 64, pts = [];
+  for (let i = 0; i <= N * p; i++) { const u = i / N; pts.push([qb(x0, cx, x1, u), qb(y0, cy, y1, u)]); }
+  const u = p, ex = qb(x0, cx, x1, u), ey = qb(y0, cy, y1, u);
+  const dx = 2 * (1 - u) * (cx - x0) + 2 * u * (x1 - cx), dy = 2 * (1 - u) * (cy - y0) + 2 * u * (y1 - cy), L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const gr = g.createLinearGradient(x0, y0, ex, ey);
+  gr.addColorStop(0, 'rgba(252,236,190,0)'); gr.addColorStop(0.35, '#fbe3a0'); gr.addColorStop(1, C.amber2);
+  const hl = w * 2.1;
+  g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineTo(ex - ux * hl * 0.6, ey - uy * hl * 0.6); g.stroke();
+  g.fillStyle = C.amber2; g.beginPath();
+  g.moveTo(ex + ux * hl * 0.55, ey + uy * hl * 0.55);
+  g.lineTo(ex - ux * hl * 0.7 - uy * hl * 0.85, ey - uy * hl * 0.7 + ux * hl * 0.85);
+  g.lineTo(ex - ux * hl * 0.7 + uy * hl * 0.85, ey - uy * hl * 0.7 - ux * hl * 0.85);
+  g.closePath(); g.fill();
+}
+
+const CH = { size: 56, h: 90, r: 20 };
+
+function chipW(tk) { return tw(tk.t, font(900, CH.size)) + CH.size; }
+
+function chip(tk, x, y, s = 1, a = 1, opts = {}) {
+  if (a <= 0 || s <= 0) return;
+  const w = chipW(tk), h = CH.h, col = tk.c;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = mix(col, '#000000', 0.22); rrect(-w / 2, -h / 2 + 7, w, h, CH.r); g.fill();
+  g.fillStyle = col; rrect(-w / 2, -h / 2, w, h, CH.r); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.16)'; rrect(-w / 2 + 6, -h / 2 + 6, w - 12, h * 0.38, 14); g.fill();
+  if (opts.ring) { g.strokeStyle = rgba('#ffffff', opts.ring); g.lineWidth = 6; rrect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14, CH.r + 6); g.stroke(); }
+  text(tk.t, 0, 4, font(900, CH.size), '#ffffff');
+  g.restore();
+}
+
+function arrowFlow(x0, y0, cx, cy, x1, y1, t, t0, a = 1) {
+  if (!FX_DEFAULT || t < t0 || a <= 0) return;
+  const u = ((t - t0) / 1.6) % 1, k = 0.12 + 0.78 * u;
+  g.save(); g.globalAlpha *= Math.sin(Math.PI * u) * a; g.fillStyle = '#fffaf0';
+  g.beginPath(); g.arc(qb(x0, cx, x1, k), qb(y0, cy, y1, k), 7, 0, TAU); g.fill(); g.restore();
+}
+
+function fxSweep(t, c) {   // 琥珀色块从左往右扫进来盖满，切点后从左往右扫走；块上有白色流程箭头
+  const lead = lerp(-260, W + 260, inOutC(P(t, c - 0.32, 0.32))), tail = lerp(-260, W + 260, inOutC(P(t, c + 0.04, 0.34)));
+  const sl = 150, band = (x0, x1, col) => { if (x1 <= x0) return; g.fillStyle = col; g.beginPath(); g.moveTo(x0 + sl, FX_Y0); g.lineTo(x1 + sl, FX_Y0); g.lineTo(x1 - sl, FX_Y1); g.lineTo(x0 - sl, FX_Y1); g.closePath(); g.fill(); };
+  band(tail - 60, lead + 60, C.shadow); band(tail, lead, C.amber); band(lead - 46, lead, C.amber2); band(tail, tail + 36, C.amberL);
+  g.save(); g.beginPath(); g.moveTo(tail + sl, FX_Y0); g.lineTo(lead - 46 + sl, FX_Y0); g.lineTo(lead - 46 - sl, FX_Y1); g.lineTo(tail - sl, FX_Y1); g.closePath(); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 34; g.lineCap = 'round'; g.lineJoin = 'round';
+  const off = (((t - c) * 900) % 360 + 360) % 360;
+  for (let x = -360 + off; x < W + 360; x += 360) for (const y of [575, 880, 1185]) { g.beginPath(); g.moveTo(x - 50, y - 90); g.lineTo(x + 40, y); g.lineTo(x - 50, y + 90); g.stroke(); }
+  g.restore();
+}
+
+function connector(pts, q) {
+  if (q <= 0) return;
+  g.strokeStyle = C.ink2; g.lineWidth = 2.5; g.lineJoin = 'miter';
+  let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let left = total * q; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length && left > 0; i++) {
+    const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), k = Math.min(1, left / sl);
+    g.lineTo(lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)); left -= sl;
+  }
+  g.stroke();
+  if (q >= 1) { g.fillStyle = C.ink2; const e = pts[pts.length - 1]; g.beginPath(); g.arc(e[0], e[1], 5, 0, TAU); g.fill(); }
+}
+
+function callout(x, y, w, h, draw, p, conn) {
+  if (p <= 0) return;
+  if (conn) connector(conn, outC(P(p, 0.25, 0.75)));
+  const s = 0.7 + 0.3 * outBack(clamp(p / 0.6)), a = clamp(p / 0.25);
+  g.save(); g.globalAlpha *= a; g.translate(x + w / 2, y + h / 2); g.scale(s, s);
+  g.fillStyle = C.shadow; rrect(-w / 2 + 5, -h / 2 + 7, w, h, 12); g.fill();
+  g.fillStyle = C.amber; rrect(-w / 2, -h / 2, w, h, 12); g.fill();
+  draw(w, h);
+  g.restore();
+}
+
+function ball(x, y, r, col, a = 1) {
+  if (a <= 0) return;
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  gr.addColorStop(0, mix(col, '#ffffff', 0.45)); gr.addColorStop(0.55, col); gr.addColorStop(1, mix(col, '#000000', 0.18));
+  g.save(); g.globalAlpha *= a; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.restore();
+}
+
+function drawAppIcon(t) {
+  const a = popA(t, 0.1) * (1 - P(t, OPEN, 0.12)); if (a <= 0) return;
+  const tap = t > OPEN - 0.16 && t < OPEN ? 1 - 0.1 * Math.sin(Math.PI * P(t, OPEN - 0.16, 0.16)) : 1;
+  const s = (0.6 + 0.4 * popS(t, 0.1, 0.4)) * tap * lerp(1, 1.6, P(t, OPEN, 0.12)), S = ICON.s;
+  const bob = 7 * Math.sin(2.6 * t) * P(t, 0.4, 0.3);   // v1.3：开窗前轻轻上下浮
+  g.save(); g.globalAlpha = a; g.translate(WCX, WCY + bob); g.scale(s * 1.65, s * 1.65);
+  g.fillStyle = C.shadow; rrect(-S / 2 + 6, -S / 2 + 10, S, S, 40); g.fill();
+  const gr = g.createLinearGradient(0, -S / 2, 0, S / 2); gr.addColorStop(0, '#fcca45'); gr.addColorStop(1, C.amber2);
+  g.fillStyle = gr; rrect(-S / 2, -S / 2, S, S, 40); g.fill();
+  // 白色对话气泡 + 「AI」
+  g.fillStyle = '#ffffff'; rrect(-52, -42, 104, 74, 22); g.fill();
+  g.beginPath(); g.moveTo(-26, 28); g.lineTo(-40, 50); g.lineTo(-4, 30); g.closePath(); g.fill();
+  text('AI', 0, -4, font(900, 42), C.amber2);
+  g.restore();
+}
+
+function drawAIChip(t) {
+  const t0 = M('AI', 7.78) - 0.02;
+  const s = popS(t, t0, 0.4) * (1 - inQ(P(t, LAND - 0.2, 0.2))) * (1 + 0.07 * Math.sin(Math.PI * P(t, LAND - 0.34, 0.16)));
+  const a = popA(t, t0) * (1 - P(t, LAND - 0.14, 0.12));
+  if (s <= 0.01 || a <= 0) return;
+  const S = 210, r = 36;
+  g.save(); g.globalAlpha = a; g.translate(CHIPAI.x, CHIPAI.y); g.scale(s, s);
+  g.fillStyle = C.amberD;
+  for (let k = -1.5; k <= 1.5; k++) {
+    rrect(k * 44 - 9, -S / 2 - 26, 18, 34, 6); g.fill(); rrect(k * 44 - 9, S / 2 - 8, 18, 34, 6); g.fill();
+    rrect(-S / 2 - 26, k * 44 - 9, 34, 18, 6); g.fill(); rrect(S / 2 - 8, k * 44 - 9, 34, 18, 6); g.fill();
+  }
+  g.fillStyle = C.shadow; rrect(-S / 2 + 6, -S / 2 + 10, S, S, r); g.fill();
+  const gr = g.createLinearGradient(0, -S / 2, 0, S / 2); gr.addColorStop(0, '#fcca45'); gr.addColorStop(1, C.amber2);
+  g.fillStyle = gr; rrect(-S / 2, -S / 2, S, S, r); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 5; rrect(-S / 2 + 22, -S / 2 + 22, S - 44, S - 44, 18); g.stroke();
+  text('AI', 0, 6, font(900, 92), '#ffffff');
+  g.restore();
+}
+
+function drawPlatform(t) {
+  const a = P(t, PLAT_IN, 0.12); if (a <= 0) return;
+  const s = 0.45 + 0.55 * outBack(P(t, PLAT_IN, 0.45));
+  const { x, y, rx, ry, h } = PLAT;
+  g.save(); g.globalAlpha = a;
+  g.translate(CHIPAI.x, CHIPAI.y); g.scale(s, s); g.translate(-CHIPAI.x, -CHIPAI.y);
+  g.fillStyle = 'rgba(190,150,60,0.13)'; g.beginPath(); g.ellipse(x, y + h + 18, rx * 1.02, ry * 0.95, 0, 0, TAU); g.fill();
+  // 侧面（左右暗、中间亮，像圆柱）
+  const sg = g.createLinearGradient(x - rx, 0, x + rx, 0);
+  sg.addColorStop(0, '#ef9a06'); sg.addColorStop(0.3, '#fbb321'); sg.addColorStop(0.55, '#fcbd34'); sg.addColorStop(1, '#ec9405');
+  g.fillStyle = sg; g.beginPath(); g.moveTo(x - rx, y); g.lineTo(x - rx, y + h); g.ellipse(x, y + h, rx, ry, 0, Math.PI, 0, true); g.lineTo(x + rx, y); g.ellipse(x, y, rx, ry, 0, 0, Math.PI, false); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(200,110,0,0.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + h, rx, ry, 0, Math.PI, 0, true); g.stroke();
+  // 顶面：奶黄径向渐变 + 网格
+  const tg = g.createRadialGradient(x, y - ry * 0.3, 20, x, y, rx);
+  tg.addColorStop(0, '#fffaf0'); tg.addColorStop(0.7, '#fbeec6'); tg.addColorStop(1, '#f6dc96');
+  g.fillStyle = tg; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.clip();
+  g.strokeStyle = 'rgba(240,190,90,0.55)'; g.lineWidth = 2;
+  for (let k = -10; k <= 10; k++) { g.beginPath(); g.moveTo(x + k * rx / 10, y - ry); g.lineTo(x + k * rx / 10, y + ry); g.stroke(); }
+  for (let k = -4; k <= 4; k++) { g.beginPath(); g.moveTo(x - rx, y + k * ry / 4); g.lineTo(x + rx, y + k * ry / 4); g.stroke(); }
+  // 中间的入口（Token 从这里掉下去）
+  const op = outC(P(t, SINK - 0.14, 0.16)) * (1 - inOutC(P(t, SINK + 0.6, 0.22)));
+  if (op > 0) {
+    const hg = g.createRadialGradient(x, y + 4, 4, x, y, 170);
+    hg.addColorStop(0, '#b86a00'); hg.addColorStop(0.7, '#e08a06'); hg.addColorStop(1, '#f5b23a');
+    g.fillStyle = hg; g.beginPath(); g.ellipse(x, y + 2, 170 * op, 36 * op, 0, 0, TAU); g.fill();
+  }
+  g.restore();
+  g.strokeStyle = '#f9cf6a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.stroke();
+  // 侧面文字「分词器」（白字 + 柔和投影，同参考图「鲜肉酶解技术」）
+  const ta = popA(t, M('分词器', 9.7) - 0.08), ts = 0.6 + 0.4 * popS(t, M('分词器', 9.7) - 0.08);
+  if (ta > 0) {
+    g.save(); g.globalAlpha *= ta; g.translate(x, y + ry + h / 2 - 2); g.scale(ts, ts);
+    g.shadowColor = 'rgba(150,80,0,0.5)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+    text('分词器', 0, 3, font(900, 58), '#ffffff');
+    g.restore();
+  }
+  // 侧面左边的「AI」小牌：接住镜头 3 的 AI 芯片
+  const aa = P(t, PLAT_IN + 0.16, 0.2);
+  if (aa > 0) {
+    const ax = x - rx * 0.66, ay = y + ry * Math.sqrt(1 - 0.66 * 0.66) + h / 2 - 2, sc = 0.7 + 0.3 * outBack(aa);
+    g.save(); g.globalAlpha *= aa; g.translate(ax, ay); g.scale(sc, sc);
+    g.fillStyle = C.ink; rrect(-44, -27, 88, 54, 14); g.fill();
+    text('AI', 0, 3, font(900, 36), C.amber);
+    g.restore();
+  }
+  g.restore();
+}
+
+function drawSpiral(t) {
+  const a = P(t, LAND + 0.1, 0.3); if (a <= 0) return;
+  const x0 = PLAT.x, y0 = PLAT.y + PLAT.ry + PLAT.h - 10, y1 = ROW_Y - 56;
+  const pt = (u, ph) => { const th = u * 3.0 * Math.PI + t * 1.6 + ph, R = lerp(170, 64, u); return [x0 + R * Math.sin(th), y0 + u * (y1 - y0) + 12 * Math.cos(th), Math.cos(th)]; };
+  g.save(); g.globalAlpha = a; g.lineCap = 'round';
+  const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(249,205,95,0.85)'); gr.addColorStop(1, 'rgba(249,205,95,0.05)');
+  const seg = (front) => {
+    g.beginPath(); let on = false;
+    for (let k = 0; k <= 90; k++) { const [px, py, c] = pt(k / 90, 0); if ((c > 0) === front) { on ? g.lineTo(px, py) : g.moveTo(px, py); on = true; } else on = false; }
+  };
+  g.strokeStyle = gr; g.lineWidth = 16; seg(false); g.stroke();
+  g.lineWidth = 24; seg(true); g.stroke();
+  g.strokeStyle = 'rgba(255,250,232,0.9)'; g.lineWidth = 5; seg(true); g.stroke();
+  const cols = [C.orange, '#85c05a', '#f3dfae', C.orange, '#85c05a', '#f8c35a', '#f3dfae', '#85c05a'];
+  for (let i = 0; i < 8; i++) {
+    const u = (t * 0.22 + i / 8) % 1, [px, py] = pt(u, 1.3 + i * 0.4);
+    ball(px, py, i % 3 === 2 ? 8 : 11, cols[i], Math.sin(Math.PI * u));
+  }
+  g.restore();
+}
+
+function magnifier(x, y, a) {
+  g.save(); g.globalAlpha = a; g.translate(x, y);
+  g.strokeStyle = C.ink; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(52, 52); g.lineTo(96, 96); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.fill();
+  g.strokeStyle = C.amber2; g.lineWidth = 16; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 46, Math.PI * 1.1, Math.PI * 1.45); g.stroke();
+  g.restore();
+}
+
+function drawBurst(t, bx, by) {
+  const q = P(t, STAMP - 0.04, 0.9); if (q <= 0 || q >= 1) return;
+  const cols = [C.orange, C.green, C.gold, C.amber, C.amber2];
+  for (let k = 0; k < 16; k++) {
+    const h = (j) => 动效.hash(k * 5.3 + j * 1.9), ang = -Math.PI * (0.05 + 0.9 * h(1)) - (h(2) > 0.7 ? Math.PI * 0.35 : 0), sp = 110 + 110 * h(3);
+    const e = outC(q), x = bx + Math.cos(ang) * sp * e, y = by + Math.sin(ang) * sp * e + 260 * q * q, r = 7 + 7 * h(4);
+    g.save(); g.globalAlpha *= 1 - inQ(q); g.translate(x, y); g.rotate(q * 6 * (h(5) - 0.5)); g.fillStyle = cols[k % cols.length];
+    if (k % 3 === 0) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+    else if (k % 3 === 1) g.fillRect(-r, -r * 0.6, 2 * r, 1.2 * r);
+    else { g.beginPath(); g.moveTo(0, -r); g.lineTo(r, r * 0.8); g.lineTo(-r, r * 0.8); g.closePath(); g.fill(); }
+    g.restore();
+  }
+}
+
+// ---------- 时间线与竖屏布局 ----------
+const CX = W / 2;
+const STAGE = { top: 272, bottom: 1520 };
+const HEAD = { top: 140, h: 108 };
+const SUB = { x: 60, y: 1680, w: W - 120, h: 80 };
+const FX_DEFAULT = true;
+const ROLE = { A: C.red, B: C.blue };
+const OTHER = [C.orange, C.green, C.gold];
+const HIGHLIGHTS = list(TL.highlights).filter((h) => typeof h?.text === 'string' && h.text);
+const CUES = list(TL.cues).filter((c) => typeof c?.text === 'string').map((c) => ({
+  ...c, show: c.show ?? c.start ?? 0, hide: c.hide ?? c.end ?? Infinity,
+})).sort((a, b) => a.show - b.show);
+const SHOTS = list(TL.shots).filter((s) => Number.isFinite(s?.start)).slice().sort((a, b) => a.start - b.start);
+const DURATION = Number.isFinite(TL.duration) ? Math.max(0, TL.duration) : Math.max(0,
+  ...SHOTS.map((s) => s.end ?? s.start), ...CUES.map((c) => Number.isFinite(c.hide) ? c.hide : c.show));
+if (!SHOTS.length) SHOTS.push({ start: 0, end: DURATION, title: TL.title });
+
+function list(value) { return Array.isArray(value) ? value : []; }
+function markTime(key, edge, fallback) {
+  const mark = TL.marks?.[key];
+  const time = Array.isArray(mark) ? (mark[edge === 'end' ? 1 : 0] ?? mark[0])
+    : typeof mark === 'number' ? mark : (mark?.[edge] ?? mark?.start);
+  if (Number.isFinite(time)) return time;
+  const read = edge === 'end' ? TL.markEnd : TL.mark;
+  if (typeof TL.has === 'function' && typeof read === 'function' && TL.marks && TL.has(key)) {
+    const value = read.call(TL, key);
+    if (Number.isFinite(value)) return value;
+  }
+  return fallback;
+}
+function wordColor(word, index) {
+  const entry = HIGHLIGHTS.find((h) => h.text === word);
+  return entry ? ROLE[entry.role] || C.red : OTHER[index % OTHER.length];
+}
+function fitText(str, x, y, f, col, maxWidth, align = 'center') {
+  g.font = f; g.fillStyle = col; g.textBaseline = 'middle'; g.textAlign = align;
+  g.fillText(str, x, y, maxWidth);
+}
+function fillRound(x, y, w, h, r, color) {
+  g.fillStyle = color; rrect(x, y, w, h, r); g.fill();
+}
+function panel(x, y, w, h, head = 0, label = '') {
+  fillRound(x + 8, y + 12, w, h, 30, C.shadow);
+  fillRound(x, y, w, h, 30, C.paper);
+  if (head > 0) {
+    g.save(); rrect(x, y, w, h, 30); g.clip();
+    g.fillStyle = C.amber; g.fillRect(x, y, w, head); g.restore();
+    if (label) fitText(label, x + 34, y + head / 2, font(900, 36), C.ink, w - 166, 'left');
+    g.fillStyle = 'rgba(26,20,16,0.35)';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + w - 42 - 24 * i, y + head / 2, 6, 0, TAU); g.fill(); }
+  }
+  g.strokeStyle = '#f3dfa6'; g.lineWidth = 3; rrect(x, y, w, h, 30); g.stroke();
+}
+function heading(n, title) {
+  if (n != null) badge(116, 352, n);
+  const x = n == null ? 86 : 177;
+  fitText(title, x, 354, font(900, 58), C.ink, W - x - 90, 'left');
+}
+function downArrow(y0, y1, t, t0, x = CX, bend = 52) {
+  const ar = [x, y0, x + bend, (y0 + y1) / 2, x, y1];
+  arrow(...ar, outC(P(t, t0, 0.38)), 17);
+  arrowFlow(...ar, t, t0 + 0.38);
+}
+function clipStage() {
+  g.beginPath(); g.rect(0, STAGE.top, W, STAGE.bottom - STAGE.top); g.clip();
+}
+
+// ---------- 背景与转场 ----------
+const BG_COLS = ['#f8e2a6', '#f6d9bd', '#dcead0', '#efe3c2', '#fbe9b8'];
+const SHAPES = Array.from({ length: 30 }, (_, i) => {
+  const h = (k) => 动效.hash(i * 9.13 + k * 3.71);
+  return { x: h(1) * 1230, y: 305 + h(2) * 1155, r: 8 + h(3) * 18, kind: Math.floor(h(4) * 5),
+    col: BG_COLS[Math.floor(h(5) * BG_COLS.length)], ph: h(6) * TAU, spin: (h(7) - 0.5) * 0.7, v: 7 + h(8) * 11 };
+});
+function drawRings(t, drift) {
+  const cx = 735, cy = 840 - 104 * Math.sin(drift / 1380), r = 454;
+  g.strokeStyle = C.ring; g.lineCap = 'round'; g.lineWidth = 4;
+  g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.lineWidth = 7;
+  const spin = FX_DEFAULT ? 0.06 * t : 0;
+  for (let k = 0; k < 24; k++) {
+    const a = k * TAU / 24 + spin, r0 = k % 6 === 0 ? r - 62 : r - 37;
+    g.beginPath(); g.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a));
+    g.lineTo(cx + (r - 19) * Math.cos(a), cy + (r - 19) * Math.sin(a)); g.stroke();
+  }
+  const hand = (angle, length, width) => {
+    g.lineWidth = width; g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + length * Math.cos(angle), cy + length * Math.sin(angle)); g.stroke();
+  };
+  hand(-0.8 + spin, 216, 13); hand(-2.4 + spin * 4, 365, 5);
+  g.fillStyle = C.ring; g.beginPath(); g.arc(cx, cy, 13, 0, TAU); g.fill();
+}
+function drawShapes(t, drift) {
+  if (!FX_DEFAULT) return;
+  const mod = (v, m) => ((v % m) + m) % m;
+  for (const s of SHAPES) {
+    const x = mod(s.x - s.v * t, 1230) - 75;
+    const y = 290 + mod(s.y - 290 - drift * 0.1 + 12 * Math.sin(0.9 * t + s.ph), 1200);
+    g.save(); g.translate(x, y); g.rotate(s.ph + s.spin * t); g.fillStyle = s.col; g.strokeStyle = s.col;
+    const r = s.r;
+    if (s.kind === 0) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+    else if (s.kind === 1) { g.lineWidth = 5; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+    else if (s.kind === 2) { rrect(-r, -r, 2 * r, 2 * r, r * 0.35); g.fill(); }
+    else if (s.kind === 3) { const a = r * 0.26; g.fillRect(-r, -a, 2 * r, 2 * a); g.fillRect(-a, -r, 2 * a, 2 * r); }
+    else { g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.9, r * 0.6); g.lineTo(-r * 0.9, r * 0.6); g.closePath(); g.fill(); }
+    g.restore();
+  }
+}
+const FX_Y0 = STAGE.top, FX_Y1 = STAGE.bottom;
+const IRIS_Y = (FX_Y0 + FX_Y1) / 2;
+const IRIS_R = Math.hypot(CX, (FX_Y1 - FX_Y0) / 2) + 48;
+function fxIris(radius) {
+  g.fillStyle = C.amber; g.beginPath(); g.rect(0, FX_Y0, W, FX_Y1 - FX_Y0);
+  if (radius > 0) g.arc(CX, IRIS_Y, radius, 0, TAU, true);
+  g.fill('evenodd');
+  if (radius > 0) {
+    g.lineWidth = 14; g.strokeStyle = C.shadow; g.beginPath(); g.arc(CX + 5, IRIS_Y + 7, radius + 7, 0, TAU); g.stroke();
+    g.strokeStyle = C.amber2; g.beginPath(); g.arc(CX, IRIS_Y, radius + 7, 0, TAU); g.stroke();
+  }
+}
+function drawTransition(t, cut, kind) {
+  if (!FX_DEFAULT) return;
+  if (t < 0.62) fxIris(IRIS_R * outC(P(t, 0, 0.62)));
+  if (kind === 'sweep' && t > cut - 0.32 && t < cut + 0.38) fxSweep(t, cut);
+  if (kind === 'iris' && t >= cut - 0.3 && t < cut + 0.42) {
+    const p = t < cut ? 1 - Math.pow(P(t, cut - 0.3, 0.3), 3) : outC(P(t, cut, 0.42));
+    fxIris(IRIS_R * p);
+  }
+}
+
+// ---------- 固定标题带与字幕 ----------
+function drawHeader() {
+  g.fillStyle = C.amber; g.fillRect(0, HEAD.top, W, HEAD.h);
+  g.fillStyle = 'rgba(160,100,0,0.12)'; g.fillRect(0, HEAD.top + HEAD.h, W, 5);
+  if (TL.title) fitText(TL.title, 68, HEAD.top + HEAD.h / 2 + 3, font(900, 62), C.ink, W - 136, 'left');
+}
+const SUB_HL = [
+  ...list(TL.emphasis).filter((w) => typeof w === 'string' && w).map((word) => ({ word, brush: true })),
+  ...HIGHLIGHTS.map((h) => ({ word: h.text, color: ROLE[h.role] || C.red })),
+].sort((a, b) => b.word.length - a.word.length);
+function subtitleSegments(str) {
+  const segments = [];
+  let i = 0, plain = '';
+  while (i < str.length) {
+    const match = SUB_HL.find(({ word }) => str.startsWith(word, i));
+    if (!match) { plain += str[i++]; continue; }
+    if (plain) { segments.push({ word: plain }); plain = ''; }
+    segments.push(match); i += match.word.length;
+  }
+  if (plain) segments.push({ word: plain });
+  return segments;
+}
+function buildSubtitle(c) {
+  const segments = subtitleSegments(c.text.replace(/\s+/g, ' ').trim());
+  const widthAt = (f) => segments.reduce((sum, { word }) => sum + tw(word, f), 0);
+  const max = SUB.w - 72;
+  const size = Math.max(34, Math.min(50, Math.floor(50 * max / Math.max(1, widthAt(font(800, 50))))));
+  const f = font(800, size);
+  let width = 0, left = 0, right = 0;
+  g.save(); g.font = f; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const runs = segments.map(({ word, color, brush }) => {
+    const m = g.measureText(word);
+    const run = { word, color, brush, x: width, w: m.width };
+    left = Math.min(left, width - Math.max(m.actualBoundingBoxLeft || 0, brush ? 6 : 0));
+    right = Math.max(right, width + Math.max(m.actualBoundingBoxRight ?? m.width, m.width + (brush ? 6 : 0)));
+    width += m.width;
+    return run;
+  });
+  g.restore();
+  return { runs, f, size, center: (left + right) / 2, sx: Math.min(1, max / Math.max(1, right - left)) };
+}
+const SUB_LAYOUTS = NOSUB ? [] : CUES.map(buildSubtitle);
+function drawSubtitle(t) {
+  if (NOSUB) return;
+  const i = CUES.findIndex((c) => t >= c.show && t < c.hide);
+  if (i < 0 || !SUB_LAYOUTS[i].runs.length) return;
+  const c = CUES[i], prev = CUES[i - 1], sub = SUB_LAYOUTS[i];
+  const a = prev && prev.hide >= c.show - 0.001 ? 1 : P(t, c.show, 0.08);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  g.beginPath(); g.rect(SUB.x, SUB.y, SUB.w, SUB.h); g.clip();
+  fillRound(SUB.x, SUB.y, SUB.w, SUB.h, 25, C.pill);
+  g.translate(CX, SUB.y + SUB.h / 2); g.scale(sub.sx, 1);
+  for (const run of sub.runs) {
+    if (run.brush) fillRound(run.x - sub.center - 6, 3, run.w + 12, sub.size * 0.42, 6, C.amber);
+  }
+  for (const run of sub.runs) text(run.word, run.x - sub.center, 0, sub.f, run.color || C.ink, 'left');
+  g.restore();
+}
+
+// ---------- Token 示例：分镜与口播时刻 ----------
+const EXAMPLE_TEXT = '帮我规划一趟去成都的三日旅行';
+const SAMPLE_TOKENS = ['帮我', '规划', '一趟', '去', '成都', '的', '三日', '旅行'];
+const tokens = list(TL.example?.tokens).filter((word) => typeof word === 'string' && word);
+const TOK = (tokens.length ? tokens : SAMPLE_TOKENS).map((t, i) => ({
+  t, c: t === '成都' ? C.red : t === '旅行' ? C.blue : OTHER[i % OTHER.length],
+}));
+const CD = TOK.find(({ t }) => t === '成都') ?? { t: '成都', c: C.red };
+const LX = TOK.find(({ t }) => t === '旅行') ?? { t: '旅行', c: C.blue };
+const COPY = TL.example?.text || EXAMPLE_TEXT;
+const START = [0, 4.33, 7.73, 8.94, 11.81, 13.79, 16.08, 18.99].map((time, i) => SHOTS[i]?.start ?? time);
+const M = (key, fallback) => markTime(key, 'start', fallback);
+const OPEN = M('打开', 0.76) - 0.04;
+const TYPE0 = M('例句', 2.23), TYPE1 = markTime('例句', 'end', 4.26);
+const SENDMSG = TYPE1 + 0.03;
+const typedCue = SHOTS[0]?.cues?.[1];
+const TYPED = list(TL.chars).filter((c) => typedCue != null && c.cue === typedCue);
+const SEND = M('接收到', 8.12), LAND = START[3] + 0.1;
+const CUT = M('拆分', 10.38), SPLIT = CUT + 0.22, SINK = M('更小的单位', 10.9);
+const RESULT = M('旅行的需求', 20.2);
+const STAMP = RESULT + 0.30;
+const CHIPAI = { x: CX, y: 908 };
+const PLAT = { x: CX, y: 855, rx: 310, ry: 94, h: 131 };
+const ROW_Y = 1320;
+const PLAT_IN = LAND - 0.14;
+const ICON = { s: 170 }, WCX = CX, WCY = 866;
+
+function flyChip(tk, from, to, t, t0, d, size = 1) {
+  const p = inOutC(P(t, t0, d));
+  chip(tk, lerp(from[0], to[0], p), lerp(from[1], to[1], p), size, popA(t, t0 - 0.11));
+}
+function tokenRows(t, x, y, scale, t0, lag = 0.038) {
+  const count = Math.min(TOK.length, 8);
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / 4), start = row * 4, n = Math.min(4, count - start);
+    const xx = x + (i - start - (n - 1) / 2) * (218 * scale);
+    const yy = y + row * 112 * scale;
+    const ti = t0 + i * lag, s = 0.72 + 0.28 * popS(t, ti);
+    const bob = 5 * Math.sin(t * 3.1 + i * 0.82) * P(t, ti + 0.35, 0.3);
+    chip(TOK[i], xx, yy + bob, s * Math.min(scale, 210 * scale / chipW(TOK[i])), popA(t, ti));
+  }
+}
+
+function chatBubble(value, x, y, width, color, size = 38) {
+  fillRound(x, y, width, 84, 24, color);
+  fitText(value, x + 23, y + 44, font(600, size), C.ink, width - 46, 'left');
+}
+function drawChat(t, promptScene) {
+  const op = P(t, OPEN, 0.42);
+  drawAppIcon(t);
+  if (op <= 0) return;
+  const x = 82, y = 469, w = 916, h = 693;
+  const messageY = 789, inputY = 1044, inputX = x + 35, inputW = w - 70;
+  const s = lerp(0.48, 1, outBack(op));
+  g.save(); g.globalAlpha *= clamp(op * 4); g.translate(CX, 815); g.scale(s, s); g.translate(-CX, -815);
+  panel(x, y, w, h, 100, 'AI 助手');
+
+  const greetA = popA(t, OPEN + 0.31);
+  g.save(); g.globalAlpha *= greetA;
+  chatBubble('你好，有什么可以帮你？', x + 34, 613, 500, C.pill);
+  g.restore();
+
+  const typing = t >= TYPE0 && t < SENDMSG;
+  let typed = TYPED.length ? TYPED.filter((c) => t >= c.start).map((c) => c.text).join('')
+    : [...COPY].slice(0, Math.floor([...COPY].length * P(t, TYPE0, Math.max(0.01, TYPE1 - TYPE0)))).join('');
+  if (t >= TYPE1) typed = COPY;
+  const done = P(t, SENDMSG, 0.35);
+  if (done > 0) {
+    const by = lerp(inputY, messageY, outC(done));
+    chatBubble(COPY, x + 124, by, w - 160, C.amberL);
+    if (promptScene) {
+      const pulse = 0.65 + 0.25 * Math.sin(t * 5);
+      g.lineWidth = 5; g.strokeStyle = rgba(C.amber2, pulse);
+      rrect(x + 116, by - 8, w - 144, 100, 29); g.stroke();
+    }
+  }
+  const ix = inputX, iy = inputY;
+  fillRound(ix, iy, inputW, 84, 24, '#ffffff');
+  const focus = outC(P(t, M('聊天框', 1.6), 0.2));
+  g.strokeStyle = mix(C.ring, C.amber2, focus); g.lineWidth = 3 + 2 * focus;
+  rrect(ix, iy, inputW, 84, 24); g.stroke();
+  const value = typing ? typed : '输入消息';
+  const ff = font(600, 38);
+  fitText(value, ix + 24, iy + 44, ff, typing ? C.ink : C.faint, inputW - 136, 'left');
+  if (typing && Math.sin(12 * t) >= 0) {
+    g.fillStyle = C.amberD; g.fillRect(ix + 27 + Math.min(inputW - 144, tw(typed, ff)), iy + 25, 3, 34);
+  }
+  fillRound(ix + inputW - 70, iy + 14, 56, 56, 19, typing ? C.amber2 : C.amber);
+  g.strokeStyle = C.ink; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+  const sx = ix + inputW - 42;
+  g.beginPath(); g.moveTo(sx, iy + 55); g.lineTo(sx, iy + 28);
+  g.moveTo(sx - 11, iy + 39); g.lineTo(sx, iy + 28); g.lineTo(sx + 11, iy + 39); g.stroke();
+  g.restore();
+
+  if (!promptScene) return;
+  const label = M('提示词', 6.8), english = M('Prompt', 7.28);
+  const ghosts = ['今天吃什么？', '帮我写一封邮件', '周末去哪里玩？'];
+  ghosts.forEach((value, i) => {
+    const ti = START[1] + 0.60 + i * 0.40;
+    const fl = outC(P(t, ti, 0.58));
+    const a = fl * (1 - P(t, label - 0.27, 0.35));
+    if (a <= 0) return;
+    const gx = [138, 620, 399][i], gy = [1222, 1285, 1398][i] - 32 * fl + 9 * Math.sin(t * 2.6 + i);
+    g.save(); g.globalAlpha *= a; chatBubble(value, gx, gy, 306, C.amberL, 32); g.restore();
+  });
+  const q = P(t, label - 0.06, 0.4);
+  if (q <= 0) return;
+  downArrow(1174, 1251, t, label - 0.14);
+  callout(161, 1284, 758, 134, () => {
+    text('提示词', t >= english ? -166 : 0, 3, font(900, 64), C.ink);
+    const a = popA(t, english, 0.26);
+    if (a > 0) {
+      g.save(); g.globalAlpha *= a;
+      text('= Prompt', 117, 3, font(900, 61), C.ink); g.restore();
+    }
+  }, q);
+}
+
+function drawReceive(t) {
+  const travel = inOutC(P(t, SEND, Math.max(0.01, START[3] - SEND)));
+  downArrow(632, 739, t, START[2] + 0.02);
+  drawAIChip(t);
+  if (travel < 1) {
+    const y = lerp(539, 657, travel), w = lerp(786, 872, travel);
+    panel(CX - w / 2, y - 45, w, 90);
+    fitText(COPY, CX, y, font(800, 42), C.ink, w - 60);
+  }
+}
+function drawTokenizer(t) {
+  const { dx, dy } = 动效.shake(t, CUT + 0.08, { d: 0.18, amp: 8 });
+  g.save(); g.translate(dx, dy);
+  drawAIChip(t);
+  drawPlatform(t);
+  const p = outC(P(t, SPLIT, 0.28));
+  const fall = inOutC(P(t, SINK, 0.50));
+  const fade = 1 - P(t, SINK + 0.18, 0.26), startX = 104, width = 872;
+  const steps = TOK.slice(0, 8);
+  const widths = steps.map(({ t }) => tw(t, font(800, 42)));
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const pitch = Math.min(110, width / steps.length), left = CX - (steps.length - 1) * pitch / 2;
+  const lineY = 657;
+  if (p < 1) {
+    g.save(); g.globalAlpha *= 1 - p;
+    panel(startX, lineY - 45, width, 90);
+    fitText(COPY, CX, lineY, font(800, 43), C.ink, width - 60);
+    g.restore();
+  }
+  if (fade > 0 && p > 0) {
+    let advance = 0;
+    for (const [i, tk] of steps.entries()) {
+      const ax = CX - total / 2 + advance + widths[i] / 2;
+      const sx = lerp(lerp(ax, left + i * pitch, p), CX, fall * 0.88);
+      const sy = lerp(lineY - p * (i % 2 ? 26 : 5), PLAT.y + 4, fall);
+      const scale = Math.min(0.73, (pitch - 6) / chipW(tk)) * lerp(1, 0.35, fall);
+      chip(tk, sx, sy, scale, p * fade);
+      advance += widths[i];
+    }
+  }
+  const cutP = P(t, CUT, 0.27);
+  if (cutP > 0 && cutP < 1) {
+    g.save(); g.globalAlpha *= Math.sin(Math.PI * cutP);
+    let advance = 0;
+    for (const [i, w] of widths.entries()) {
+      advance += w;
+      if (i === widths.length - 1) break;
+      const x = CX - total / 2 + advance, y = lineY - 70 + 125 * outC(cutP);
+      g.strokeStyle = C.amberD; g.lineWidth = 7; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x + 10, y - 65); g.lineTo(x - 8, y); g.stroke();
+    }
+    g.restore();
+  }
+  drawSpiral(t);
+  tokenRows(t, CX, ROW_Y - 58, 0.78, SINK + 0.25, 0.044);
+  g.restore();
+}
+
+function drawToken(t) {
+  const definition = M('最小的语言碎片', 12.06), label = M('Token', 13.38);
+  panel(84, 495, 912, 512, 74);
+  tokenRows(t, CX, 691, 1, START[4] - 0.08, 0.065);
+  const p = P(t, definition - 0.04, 0.46);
+  downArrow(1018, 1097, t, definition - 0.12);
+  callout(147, 1121, 786, 167, () => text('最小的语言碎片', 0, 0, font(900, 55), C.ink), p);
+  const a = popA(t, label - 0.08);
+  if (a > 0) {
+    g.save(); g.globalAlpha *= a;
+    text('Token', CX, 1385, font(900, 78), C.ink); g.restore();
+  }
+}
+
+const FALLBACK_DATA = ['成都旅行攻略', '成都美食推荐', '去成都旅行三天', '旅行要带什么', '成都旅行必去景点', '成都今天天气',
+  '周末去成都旅行', '熊猫基地在成都', '第一次去成都旅行', '一个人去旅行', '成都旅行住哪里', '成都三日游路线'];
+const data = list(TL.data).filter((row) => typeof row?.text === 'string' && row.text);
+const DATA = (data.length ? data : FALLBACK_DATA.map((text) => ({ text }))).slice(0, 12).map((row) => ({
+  ...row, both: (row['成都'] ?? row.text.includes('成都')) && (row['旅行'] ?? row.text.includes('旅行')),
+}));
+const DB = { x: 80, y: 446, w: 920, h: 719, head: 82 };
+function dataLabel(slug, x, y, w, t) {
+  const f = font(600, 31), parts = slug.split(/(成都|旅行)/);
+  const width = parts.reduce((sum, part) => sum + tw(part, f), 0), s = Math.min(1, w / Math.max(1, width));
+  g.save(); g.translate(x, y); g.scale(s, 1);
+  let dx = -width / 2;
+  for (const part of parts) {
+    const col = part === '成都' && t >= M('成都', 16.56) ? C.red
+      : part === '旅行' && t >= M('旅行', 16.98) ? C.blue : C.text2;
+    if (part) text(part, dx, 0, f, col, 'left');
+    dx += tw(part, f);
+  }
+  g.restore();
+}
+function drawData(t) {
+  const { x, y, w, h, head } = DB;
+  panel(x, y, w, h, head, '海量数据');
+  const barY = y + 110, listY = barY + 134;
+  fillRound(x + 32, barY, w - 64, 78, 25, C.pill);
+  g.save(); g.translate(x + 69, barY + 37); g.scale(0.29, 0.29); magnifier(0, 0, 1); g.restore();
+  const enter = outC(P(t, START[5] + 0.02, 0.40));
+  g.save(); g.globalAlpha *= enter;
+  for (let i = 0; i < Math.min(TOK.length, 8); i++) {
+    const tk = TOK[i], cx = 219 + i * 98;
+    chip(tk, lerp(cx - 60, cx, enter), barY + 38, Math.min(0.62, 88 / chipW(tk)), 1);
+  }
+  g.restore();
+
+  const match = M('常常在一起出现', 17.97);
+  const q = outC(P(t, match, 0.48));
+  const scroll = (1 - outC(P(t, START[5], 1.52))) * 420;
+  g.save(); g.beginPath(); g.rect(x + 29, listY - 2, w - 58, h - 254); g.clip();
+  for (let row = -6; row < 6; row++) {
+    for (let col = 0; col < 2; col++) {
+      const index = ((row * 2 + col) % DATA.length + DATA.length) % DATA.length;
+      const item = DATA[index], cw = 414, cx = x + 33 + col * 440, cy = listY + row * 73 + scroll;
+      g.save(); g.globalAlpha *= item.both ? 1 : 1 - 0.66 * q;
+      fillRound(cx, cy, cw, 58, 18, item.both ? mix(C.pill, C.amberL, q) : C.pill);
+      dataLabel(item.text, cx + cw / 2, cy + 30, cw - 32, t);
+      if (item.both && q > 0) {
+        g.fillStyle = rgba(C.amber2, q); g.beginPath(); g.arc(cx + 18, cy + 29, 5, 0, TAU); g.fill();
+      }
+      g.restore();
+    }
+  }
+  const scanning = P(t, M('翻找', 15.68) - 0.13, 0.34) * (1 - P(t, M('成都', 16.56), 0.27));
+  if (scanning > 0) magnifier(CX + 220 * Math.sin((t - START[5]) * 2.9), listY + 210 + 79 * Math.sin(t * 3.1), scanning * 0.87);
+  g.restore();
+
+  downArrow(1180, 1235, t, match);
+  callout(124, 1261, 832, 162, () => {
+    chip(CD, -144, -31, 0.72); chip(LX, 144, -31, 0.72);
+    text('+', 0, -31, font(900, 49), C.ink);
+    text('常常一起出现', 0, 42, font(900, 47), C.ink);
+  }, P(t, match, 0.45));
+}
+function drawResult(t) {
+  const { dx, dy } = 动效.shake(t, STAMP, { d: 0.2, amp: 11 });
+  g.save(); g.translate(dx, dy);
+  flyChip(CD, [187, 614], [340, 614], t, START[7] + 0.04, 0.52, 1.35);
+  flyChip(LX, [903, 614], [740, 614], t, START[7] + 0.02, 0.48, 1.35);
+  const plus = popA(t, START[7] + 0.32);
+  if (plus > 0) { g.save(); g.globalAlpha *= plus; text('+', CX, 614, font(900, 83), C.ink); g.restore(); }
+  downArrow(722, 865, t, M('推断', 19.2) + 0.08);
+  const q = P(t, RESULT - 0.07, 0.40);
+  if (q > 0) {
+    const s = (0.73 + 0.27 * outBack(q)) * (1 + 0.012 * Math.sin(t * 3.5));
+    g.save(); g.globalAlpha *= clamp(q * 3); g.translate(CX, 1126); g.scale(s, s);
+    fillRound(-373, -223, 762, 462, 42, C.shadow);
+    const gr = g.createLinearGradient(0, -231, 0, 231);
+    gr.addColorStop(0, '#fcca45'); gr.addColorStop(1, C.amber2);
+    fillRound(-381, -231, 762, 462, 42, gr);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 11; rrect(-37, -146, 74, 43, 13); g.stroke();
+    fillRound(-111, -118, 222, 137, 24, '#ffffff');
+    g.fillStyle = C.amber2; g.fillRect(-66, -118, 16, 137); g.fillRect(50, -118, 16, 137);
+    text('旅行需求', 0, 105, font(900, 88), C.ink);
+    const hit = P(t, STAMP - 0.05, 0.25);
+    if (hit > 0) {
+      g.save(); g.globalAlpha *= clamp(hit * 3); g.translate(306, -176);
+      const size = lerp(1.55, 1, outBack(hit)); g.scale(size, size);
+      g.fillStyle = C.ink; g.beginPath(); g.arc(0, 0, 61, 0, TAU); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 13; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(-28, 2); g.lineTo(-7, 23); g.lineTo(30, -20); g.stroke();
+      g.restore();
+    }
+    g.restore();
+  }
+  drawBurst(t, 822, 950);
+  g.restore();
+}
+
+const SCENES = [
+  { title: '打开 AI 聊天框', draw: (t) => drawChat(t, false) },
+  { n: 1, title: '这句话叫提示词', draw: (t) => drawChat(t, true) },
+  { title: 'AI 收到 Prompt', draw: drawReceive, cut: 'slide' },
+  { n: 2, title: '分词器拆分', draw: drawTokenizer },
+  { n: 3, title: '碎片就叫 Token', draw: drawToken, cut: 'slide' },
+  { n: 4, title: '在海量数据里翻找', draw: drawData, cut: 'sweep' },
+  { n: 4, title: '找到经常同现的词', draw: drawData },
+  { n: 5, title: '推断需求', draw: drawResult, cut: 'iris' },
+];
+function paint(t, index, dy = 0) {
+  g.save(); g.translate(0, dy);
+  const scene = SCENES[index];
+  heading(scene.n, scene.title);
+  const zoom = 1 + 0.026 * (0.5 - 0.5 * Math.cos((t - START[index]) * 1.8));
+  g.translate(CX, 896); g.scale(zoom, zoom); g.translate(-CX, -896);
+  scene.draw(t);
+  g.restore();
+}
+const STATION = [0, 0, 1, 1, 2, 3, 3, 4];
+const CUTS = SCENES.flatMap(({ cut }, i) => cut ? [{ time: START[i], index: i, kind: cut }] : []);
+function render(t) {
+  动效.resetCtx(g);
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.save(); clipStage();
+  const index = Math.max(0, START.findLastIndex((start) => t >= start));
+  const cut = CUTS.find(({ time }) => Math.abs(t - time) < 0.47);
+  const slide = cut?.kind === 'slide' && t > cut.time - 0.19 && t < cut.time + 0.43;
+  const p = slide ? inOutC(P(t, cut.time - 0.19, 0.62)) : 0;
+  const span = STAGE.bottom - STAGE.top;
+  const drift = span * (slide ? lerp(STATION[cut.index - 1], STATION[cut.index], p) : STATION[index]);
+  drawRings(t, drift); drawShapes(t, drift);
+  if (slide) {
+    paint(Math.min(t, cut.time), cut.index - 1, -span * p);
+    paint(Math.max(t, cut.time), cut.index, span * (1 - p));
+  } else paint(t, index);
+  drawTransition(t, cut?.time, cut?.kind);
+  g.restore();
+  drawHeader(); drawSubtitle(t);
+}
+window.DURATION = DURATION;
+window.seek = (t) => render(clamp(t, 0, DURATION));
+render(0);
+window.ready = true;
+</script>
+</body>
+</html>

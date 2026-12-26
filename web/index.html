@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人 AI 视频制片总控台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="icon-brand" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="m7 6 3 2-3 2z"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1v1m0 12v1M1 8h1m12 0h1M3 3l.8.8m8.4 8.4.8.8M3 13l.8-.8m8.4-8.4.8-.8"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 16 16"><path d="M13.7 10.2A6 6 0 0 1 5.8 2.3a6 6 0 1 0 7.9 7.9Z"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.3 1.2"/></symbol>
+    <symbol id="icon-notebook" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 2v12M8 6h2.5M8 9h2.5"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="4.2"/><path d="m10 10 3.6 3.6"/></symbol>
+    <symbol id="icon-pencil" viewBox="0 0 16 16"><path d="M2.5 13.5 3 10l7.7-7.7a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L6 13l-3.5.5ZM9.5 3.5l3 3"/></symbol>
+    <symbol id="icon-pulse" viewBox="0 0 16 16"><path d="M1.5 8h3l1.7-4.5 3 9 1.7-4.5h3.6"/></symbol>
+    <symbol id="icon-grid" viewBox="0 0 16 16"><rect x="2" y="2" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="2" width="4.5" height="4.5" rx=".8"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".8"/></symbol>
+    <symbol id="icon-document" viewBox="0 0 16 16"><path d="M4 2h5l3 3v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm4.5 0v3.5H12M5.5 8h4m-4 3h4"/></symbol>
+    <symbol id="icon-image" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="6" cy="6" r="1"/><path d="m3 12 3.2-3.2 2 2 2.6-3 3.1 3.4"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 16 16"><path d="M5 3.5 12 8l-7 4.5z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9m5-9v9"/></symbol>
+    <symbol id="icon-box" viewBox="0 0 16 16"><path d="M2 6h12v7H2zM2 6l1.5-3h9L14 6M6.5 9h3"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2m-2 0h4"/></symbol>
+    <symbol id="icon-wave" viewBox="0 0 16 16"><path d="M2 7v2m3-4v6m3-9v12m3-9v6m3-4v2"/></symbol>
+    <symbol id="icon-speaker" viewBox="0 0 16 16"><path d="M2 6h2l3-3v10l-3-3H2zM10 6a3 3 0 0 1 0 4m2-6a6 6 0 0 1 0 8"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3a1 1 0 0 1 1-1h6"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 16 16"><path d="m2 7 12-5-5 12-2-5-5-2Zm5 2 7-7"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 16 16"><path d="M13 8H3m4-4L3 8l4 4"/></symbol>
+    <symbol id="icon-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 16 16"><path d="M8 3v10m-4-4 4 4 4-4"/></symbol>
+    <symbol id="icon-gear" viewBox="0 0 16 16"><path d="m6.7 2-.4 1.5-1.1.6-1.5-.4-1.3 2.2 1.1 1.1v1.3L2.4 9.5l1.3 2.2 1.5-.4 1.1.6.4 1.6h2.6l.4-1.6 1.1-.6 1.5.4 1.3-2.2-1.1-1.2V7l1.1-1.1-1.3-2.2-1.5.4-1.1-.6L9.3 2z"/><circle cx="8" cy="7.75" r="2"/></symbol>
+    <symbol id="icon-split" viewBox="0 0 16 16"><path d="M3 3h10M3 8h4m2 0h4M3 13h10m-5-7v4"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 16 16"><path d="M13.5 7a5.6 5.6 0 1 0-.9 4.4M13.5 3.5V7H10"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 16 16"><path d="M2.5 4.5h11M6 4.5V2.8h4v1.7m2.2 0-.6 9H4.4l-.6-9M6.5 7v4m3-4v4"/></symbol>
+  </svg>
+  <header class="masthead">
+    <div class="mast-inner">
+      <div class="brand"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-brand"/></svg><span>制片总控台</span></div>
+      <div class="workspace-switch segmented" role="group" aria-label="工作区">
+        <button id="nav-director" type="button" aria-pressed="false" aria-controls="director-workspace">编导台</button>
+        <button id="nav-production" type="button" aria-pressed="true" aria-controls="production-workspace">制片台</button>
+      </div>
+      <div class="toolbar-actions">
+        <button id="new-project" class="button" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg><span>新建视频</span></button>
+        <button id="theme-toggle" class="button icon" type="button" aria-label="切换外观">
+          <svg class="theme-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-moon"/></svg>
+          <svg class="theme-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-sun"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <aside class="sidebar" aria-label="工作区导航">
+      <nav id="director-nav" class="sidebar-group" aria-labelledby="director-nav-label" hidden>
+        <h2 id="director-nav-label">编导</h2>
+        <button data-director-panel="radar" type="button" aria-controls="director-radar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>今日热点</button>
+        <button data-director-panel="inspiration" type="button" aria-controls="director-inspiration"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-notebook"/></svg>灵感本</button>
+        <button data-director-panel="breakdown" type="button" aria-controls="director-breakdown"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>爆款拆解</button>
+        <button data-director-panel="studio" type="button" aria-controls="director-studio"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pencil"/></svg>口播写作</button>
+        <button data-director-panel="health" type="button" aria-controls="director-health"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg>AI 味体检</button>
+      </nav>
+      <nav id="production-steps" class="sidebar-group" aria-labelledby="production-nav-label">
+        <h2 id="production-nav-label">制片</h2>
+        <button id="nav-lobby" type="button" aria-controls="lobby" aria-current="page"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-grid"/></svg>项目大厅</button>
+        <div id="recent-projects" class="sidebar-section" role="group" aria-labelledby="recent-projects-label" hidden>
+          <h3 id="recent-projects-label">最近项目</h3>
+          <div id="recent-project-list"></div>
+        </div>
+        <div id="project-steps" class="sidebar-section" role="group" aria-labelledby="sidebar-project-title" hidden>
+          <h3 id="sidebar-project-title"></h3>
+          <button id="nav-audio" type="button" aria-controls="workbench"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-document"/></svg>剧本与声音</button>
+          <button id="nav-render" type="button" aria-controls="stage-two"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-image"/></svg>画风与渲染</button>
+          <button id="nav-review" type="button" aria-controls="stage-three"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-brand"/></svg>审片返修</button>
+          <button id="nav-publish" type="button" aria-controls="stage-four"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-box"/></svg>打包发布</button>
+        </div>
+      </nav>
+      <nav class="sidebar-group preferences-nav" aria-label="偏好设置">
+        <button id="nav-settings" type="button" aria-controls="preferences"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-gear"/></svg>设置</button>
+      </nav>
+    </aside>
+    <main class="main">
+      <p id="navigation-message" class="notice" role="status" hidden></p>
+      <section id="director-workspace" aria-label="编导台" hidden>
+        <div id="director-radar" class="director-columns">
+          <section class="panel" aria-labelledby="trend-title">
+            <header class="trend-heading">
+              <div>
+                <h1 id="trend-title">今日热点</h1>
+                <p id="trend-meta" class="muted"></p>
+              </div>
+              <div class="director-actions">
+                <a class="radar-jump director-link" href="#trend-overview">热点雷达</a>
+                <button id="douyin-my-videos-open" class="button secondary small" type="button" aria-haspopup="dialog" aria-controls="douyin-videos-dialog"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-brand"/></svg>我的抖音作品</button>
+                <button id="trend-settings-toggle" class="link-button trend-settings-toggle" type="button" aria-expanded="false" aria-controls="trend-form"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-gear"/></svg>关注词设置</button>
+                <button id="trend-refresh" class="button secondary small" type="submit" form="trend-form"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>刷新热点</button>
+              </div>
+            </header>
+            <div class="director-content">
+              <form id="trend-form" class="director-form trend-form" hidden>
+                <label>关注词<textarea id="trend-keywords" rows="2" aria-describedby="trend-keywords-hint"></textarea></label>
+                <p id="trend-keywords-hint" class="muted">用空格或逗号分隔，刷新时保存。</p>
+              </form>
+              <details id="opencli-radar-box" style="margin-bottom:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2, rgba(127,127,127,0.05));">
+                <summary style="cursor:pointer;font-size:14px;font-weight:600;">全平台爆款搜索（OpenCLI 只读：小红书 / 抖音 / B站 / 知乎 / X）</summary>
+                <form id="opencli-search-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;">
+                  <select id="opencli-platform" aria-label="搜索平台" style="width:120px;">
+                    <option value="xiaohongshu">小红书</option>
+                    <option value="douyin">抖音</option>
+                    <option value="bilibili">B站</option>
+                    <option value="zhihu">知乎</option>
+                    <option value="twitter">X / Twitter</option>
+                  </select>
+                  <input id="opencli-query" type="text" placeholder="输入关键词（留空拉取该平台热榜/推荐）" style="flex:1;min-width:200px;">
+                  <button id="opencli-search-run" class="button primary small" type="submit">搜索爆款</button>
+                </form>
+                <p id="opencli-search-message" class="notice" role="status" hidden style="margin-top:8px;"></p>
+                <ul id="opencli-results" class="director-list" style="margin-top:10px;" hidden></ul>
+              </details>
+              <div class="trend-toolbar">
+                <div class="segmented" role="group" aria-label="热点范围">
+                  <button id="trend-featured" type="button" aria-pressed="true">今日精选</button>
+                  <button id="trend-all" type="button" aria-pressed="false">全部热点 <span id="trend-total"></span></button>
+                </div>
+                <div class="trend-filters">
+                  <label>来源<select id="trend-source"><option value="">全部</option></select></label>
+                  <label>情绪<select id="trend-emotion"><option value="">全部</option><option>委屈</option><option>荒诞</option><option>共鸣</option><option>干货</option></select></label>
+                </div>
+              </div>
+              <p id="trend-message" class="notice" role="status" hidden></p>
+              <ul id="trend-list" class="director-list"></ul>
+            </div>
+          </section>
+          <aside class="radar-inspector" aria-label="热点雷达">
+            <section aria-labelledby="trend-overview">
+              <h2 id="trend-overview" tabindex="-1">热点速览</h2>
+              <div id="trend-detail"><p class="muted">选中热点后可查看详情。</p></div>
+            </section>
+            <section aria-labelledby="trend-chip-title">
+              <h2 id="trend-chip-title">按关注词筛选</h2>
+              <div id="trend-chips" class="radar-chips" role="group" aria-labelledby="trend-chip-title"></div>
+              <a class="radar-jump director-link" href="#trend-title">返回热点列表</a>
+            </section>
+            <section aria-labelledby="trend-capture-title">
+              <h2 id="trend-capture-title"><label for="trend-note">随手记一条灵感</label></h2>
+              <form id="trend-capture" class="director-form">
+                <textarea id="trend-note" rows="2" placeholder="记下刚想到的切入点…" required></textarea>
+                <button class="button secondary small" type="submit">存入灵感本</button>
+                <p id="trend-note-message" class="notice" role="status" hidden></p>
+              </form>
+              <h3 class="radar-caption">最近灵感</h3>
+              <ul id="trend-recent" class="director-list radar-recent"></ul>
+            </section>
+          </aside>
+        </div>
+
+        <div id="director-inspiration" class="director-single" hidden>
+          <section class="panel" aria-labelledby="inspiration-title">
+            <h1 id="inspiration-title" class="director-heading">灵感本</h1>
+            <div class="director-content">
+              <label>碎片吐槽<textarea id="inspiration-text" rows="4" placeholder="刚想到什么？写下来，停笔后自动保存。"></textarea></label>
+              <div class="director-actions">
+                <button id="inspiration-next" class="button secondary" type="button">记下一条</button>
+                <p id="inspiration-save-message" class="notice" role="status" hidden></p>
+              </div>
+              <label>按情绪筛选
+                <select id="inspiration-tag">
+                  <option value="">全部情绪</option><option>委屈</option><option>荒诞</option><option>共鸣</option><option>干货</option>
+                </select>
+              </label>
+              <p id="inspiration-list-message" class="notice" role="status" hidden></p>
+              <ul id="inspiration-list" class="director-list"></ul>
+            </div>
+          </section>
+        </div>
+
+        <div id="director-breakdown" class="director-columns" hidden>
+          <section class="panel" aria-labelledby="breakdown-title">
+            <h1 id="breakdown-title" class="director-heading">爆款拆解</h1>
+            <div class="director-content">
+              <form id="douyin-share-form" class="douyin-share-bar">
+                <label class="douyin-share-field">抖音分享口令一键拆解（TikHub）
+                  <div class="douyin-share-row">
+                    <input id="douyin-share-url" type="text" placeholder="粘贴抖音分享口令或 v.douyin.com 链接，零主号风险解析" autocomplete="off">
+                    <button id="douyin-share-run" class="button secondary" type="submit">解析并拆解</button>
+                  </div>
+                </label>
+                <p id="douyin-share-message" class="notice" role="status" hidden></p>
+              </form>
+              <form id="breakdown-form" class="director-form">
+                <label>文案或高赞帖子<textarea name="text" rows="7" placeholder="把口播稿、帖子正文或字幕贴在这里"></textarea></label>
+                <details class="breakdown-source">
+                  <summary>补充来源或本地文件（可选）</summary>
+                  <div class="director-form">
+                    <label>标题<input name="title"></label>
+                    <label>来源链接<input name="source_url" type="url" placeholder="https://"></label>
+                    <label>本地字幕或视频路径<input name="media_path" placeholder="填写字幕或视频的本地路径"></label>
+                    <p class="muted">字幕可直接拆解。用视频检查停顿时，贴上文案一起分析。</p>
+                    <label class="check-line"><input name="save" type="checkbox" checked> 保存到历史记录</label>
+                  </div>
+                </details>
+                <button id="breakdown-run" class="button primary" type="submit">拆解爆款结构</button>
+              </form>
+              <p id="breakdown-message" class="notice" role="status" hidden></p>
+              <div id="breakdown-result" class="director-result" role="region" aria-label="拆解结果" tabindex="-1" hidden></div>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="breakdown-history-title">
+            <div class="panel-header"><h2 id="breakdown-history-title">历史拆解记录</h2></div>
+            <div class="director-content">
+              <p id="breakdown-history-message" class="notice" role="status" hidden></p>
+              <ul id="breakdown-history" class="director-list"></ul>
+            </div>
+          </section>
+          <details id="clip-workshop" class="workshop-block">
+            <summary>长音视频高光切片（30–50 秒自动切段）</summary>
+            <form id="clip-form" class="director-form">
+              <label>本地音视频路径<input id="clip-source" type="text" required placeholder="输入素材的完整路径"></label>
+              <button id="clip-suggest" type="submit" class="button secondary">识别高光切片</button>
+            </form>
+            <p id="clip-message" class="notice" role="status" hidden></p>
+            <ol id="clip-results" class="director-list"></ol>
+          </details>
+        </div>
+
+        <div id="director-studio" class="studio-layout" hidden>
+          <header class="studio-header">
+            <h1 id="studio-title">口播写作</h1>
+            <div class="director-actions">
+              <button id="studio-vault-open" class="button secondary small" type="button" aria-haspopup="dialog" aria-controls="studio-vault">剧本储备库<span id="studio-vault-count"></span></button>
+              <button id="studio-drafts-open" class="button secondary small" type="button" aria-haspopup="dialog" aria-controls="studio-drafts-dialog">历史草稿</button>
+            </div>
+          </header>
+          <nav id="studio-steps" class="segmented" aria-label="写作步骤">
+            <button type="button" data-step="1" aria-controls="studio-form" aria-current="step" aria-pressed="true">1. 选题与模式</button>
+            <button type="button" data-step="2" aria-controls="studio-choices" aria-pressed="false" disabled>2. 挑开场钩子</button>
+            <button type="button" data-step="3" aria-controls="studio-script" aria-pressed="false" disabled>3. 精修分句成稿</button>
+          </nav>
+          <progress id="studio-progress" aria-label="写作任务进行中" hidden></progress>
+          <p id="studio-message" class="notice" role="status" hidden></p>
+          <form id="studio-form" class="director-form studio-step">
+            <fieldset id="studio-fields" class="studio-fields">
+              <label>选题<textarea id="studio-topic" name="topic" rows="3" maxlength="500" required placeholder="写下一个具体的场景或想聊的问题"></textarea></label>
+              <div>
+                <span id="studio-mode-label" class="field-title">创作模式</span>
+                <select id="studio-mode" name="mode" aria-labelledby="studio-mode-label" hidden></select>
+                <div id="studio-mode-buttons" class="segmented" role="group" aria-labelledby="studio-mode-label"></div>
+                <p id="studio-mode-info" class="muted"></p>
+              </div>
+              <label class="studio-engine-field">写作引擎
+                  <select id="studio-engine" name="engine">
+                    <option value="fast">极速本地</option>
+                    <option value="codex">Codex 深度创作</option>
+                    <option value="openai_compatible">自定义 API（OpenAI 兼容）</option>
+                  </select>
+              </label>
+              <details id="studio-reference">
+                <summary>参考骨架（可选）</summary>
+                <label>参考骨架<textarea id="studio-skeleton" name="skeleton" rows="4" maxlength="12000"></textarea></label>
+              </details>
+              <details id="studio-characters" hidden>
+                <summary>角色档案</summary>
+                <ul id="studio-character-list" class="director-findings"></ul>
+              </details>
+            </fieldset>
+            <button id="studio-generate" class="button primary" type="submit" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pencil"/></svg><span>生成 3 个开场钩子</span></button>
+          </form>
+          <div id="studio-choices" class="director-form studio-step" hidden>
+            <div class="studio-choice-heading"><p id="studio-topic-summary"></p><button id="studio-topic-edit" class="link-button" type="button">修改选题</button></div>
+            <h2>开场钩子</h2>
+            <div id="studio-hooks" class="studio-hooks" role="group" aria-label="选择开场钩子"></div>
+            <h2>短标题</h2>
+            <div id="studio-titles" class="director-actions studio-titles" role="group" aria-label="选择短标题"></div>
+            <button id="studio-expand" class="button" type="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-document"/></svg><span>展开分句脚本</span></button>
+          </div>
+          <div id="studio-script" class="studio-edit-layout" hidden>
+            <section class="director-form" aria-label="分句稿">
+              <div class="studio-settings">
+                <label>成稿标题<input id="studio-script-title" maxlength="120" required></label>
+                <label>制片画风<select id="studio-style"></select></label>
+              </div>
+              <div id="studio-lines" class="studio-lines"></div>
+              <button id="studio-add-line" class="button secondary small" type="button">新增一句</button>
+            </section>
+            <aside class="studio-sidebar" aria-labelledby="studio-health-title">
+              <div class="panel-header"><h2 id="studio-health-title">口播体检</h2></div>
+              <div class="director-content">
+                <p id="studio-health-empty" class="muted">展开脚本后查看评分、估时和随变提醒。</p>
+                <div id="studio-health" class="director-result" aria-live="polite" hidden></div>
+                <p id="studio-health-message" class="notice" role="status" hidden></p>
+                <div class="studio-delivery">
+                  <button id="studio-clean" class="button secondary" type="button" disabled>一键去 AI 味</button>
+                  <button id="studio-push" class="button primary" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-send"/></svg>一键送去制片</button>
+                </div>
+                <p id="studio-push-message" class="notice" role="status" hidden></p>
+              </div>
+            </aside>
+          </div>
+          <dialog id="studio-vault" class="studio-drawer" aria-labelledby="studio-vault-title" hidden>
+            <div class="dialog-header"><h2 id="studio-vault-title">剧本储备库<span class="vault-count"></span></h2><button type="button" class="button secondary small" data-close="studio-vault">关闭</button></div>
+            <div class="dialog-body">
+              <p class="notice" role="status" hidden></p>
+              <ul class="director-list"></ul>
+            </div>
+          </dialog>
+          <dialog id="studio-drafts-dialog" class="studio-drawer" aria-labelledby="studio-drafts-title" hidden>
+            <div class="dialog-header"><h2 id="studio-drafts-title">历史草稿</h2><button type="button" class="button secondary small" data-close="studio-drafts-dialog">关闭</button></div>
+            <div class="dialog-body">
+              <p id="studio-drafts-message" class="notice" role="status" hidden></p>
+              <ul id="studio-drafts" class="director-list"></ul>
+            </div>
+          </dialog>
+        </div>
+
+        <div id="director-health" class="director-columns" hidden>
+          <section class="panel" aria-labelledby="health-title">
+            <h1 id="health-title" class="director-heading">AI 味体检</h1>
+            <div class="director-content">
+              <form id="health-form" class="director-form">
+                <label>口播稿<textarea id="health-text" rows="12" placeholder="粘贴口播稿，停笔后自动体检"></textarea></label>
+                <label>发布模式
+                  <select id="health-mode"><option value="daily">日常模式</option><option value="suibian">随变启航（≥30s）</option></select>
+                </label>
+                <button id="health-run" class="button primary" type="submit">立即体检</button>
+              </form>
+              <p id="health-message" class="notice" role="status" hidden></p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="health-result-title">
+            <div class="panel-header"><h2 id="health-result-title">体检结果</h2></div>
+            <div class="director-content">
+              <p id="health-empty" class="muted">输入口播稿后查看评分、估时和建议。</p>
+              <div id="health-result" class="director-result" aria-live="polite" hidden></div>
+              <div class="director-actions health-actions" id="health-actions" hidden>
+                <button id="health-replace" class="button secondary" type="button" disabled>一键去 AI 味替换</button>
+                <button id="health-to-studio" class="button primary" type="button" disabled>带去口播写作</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <div id="production-workspace">
+        <p id="global-message" class="notice" role="alert" hidden></p>
+
+        <section id="lobby" aria-labelledby="lobby-title">
+          <div class="lobby-heading">
+            <div>
+              <h1 id="lobby-title">项目大厅</h1>
+              <p id="project-count" class="muted" aria-live="polite">正在读取项目…</p>
+            </div>
+          </div>
+          <nav class="lobby-shortcuts" aria-label="项目快启">
+            <button id="lobby-trends" type="button"><svg aria-hidden="true"><use href="#icon-clock"/></svg><span>今日精选热点</span></button>
+            <button id="lobby-scripts" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-notebook"/></svg><span>10 条 100 分剧本</span></button>
+            <button id="lobby-create" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span>新建空白视频</span></button>
+          </nav>
+          <details id="lobby-guide" class="script-vault" style="margin-bottom:12px;">
+            <summary>第一次用？30 秒看懂 4 步出片流程</summary>
+            <div style="padding:10px 4px 4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px;line-height:1.6;">
+              <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;"><strong>1. 选题写稿（编导台）</strong><p class="muted" style="margin-top:4px;">在「今日热点」或 OpenCLI 全平台搜爆款，切到「口播写作」选「胡泊电影科普风」成稿后点「一键送去制片」。</p></div>
+              <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;"><strong>2. 配音定轴（剧本与声音）</strong><p class="muted" style="margin-top:4px;">检查每句口播（建议 ≤18 字），点「一键配音并出 15 秒样片」，或上传真人录音自动去气口。</p></div>
+              <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;"><strong>3. 挑画风看样片（画风与渲染）</strong><p class="muted" style="margin-top:4px;">支持 9:16 竖屏与 16:9 横屏、3 档节奏可调；真人口播混剪勾选「无字幕纯画面轨」即可。</p></div>
+              <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;"><strong>4. 封面与分发（打包发布）</strong><p class="muted" style="margin-top:4px;">一键出 9:16 封面、小红书卡片、公众号排版、SRT/ASS 字幕，以及剪映多轨草稿。</p></div>
+            </div>
+          </details>
+          <details id="lobby-vault" class="script-vault">
+            <summary>剧本储备库<span class="vault-count"></span></summary>
+            <p class="notice" role="status" hidden></p>
+            <ul class="director-list"></ul>
+          </details>
+          <div id="project-filter" class="segmented project-filter" role="group" aria-label="项目状态筛选">
+            <button type="button" data-filter="all" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-grid"/></svg>全部</button>
+            <button type="button" data-filter="draft" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-document"/></svg>草稿</button>
+            <button type="button" data-filter="published" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>已发布</button>
+          </div>
+          <div id="project-grid" class="project-grid"></div>
+        </section>
+
+        <section id="completed" aria-labelledby="completed-title" hidden>
+          <div class="page-heading">
+            <div>
+              <button class="link-button back-lobby" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>项目大厅</span></button>
+              <h1 id="completed-title"></h1>
+              <p id="completed-meta" class="muted"></p>
+            </div>
+            <span class="status completed">已完成</span>
+          </div>
+          <div class="completed-panel panel">
+            <video id="completed-video" controls playsinline preload="metadata" aria-label="样例成片"></video>
+            <div class="delivery-actions">
+              <button id="sample-review" class="button primary" type="button">进入审片返修</button>
+              <button id="sample-publish" class="button secondary" type="button">进入打包发布</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="workbench" aria-labelledby="workbench-title" hidden>
+          <div class="page-heading">
+            <div>
+              <button class="link-button back-lobby" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>项目大厅</span></button>
+              <h1 id="workbench-title"></h1>
+              <p id="project-meta" class="muted"></p>
+            </div>
+            <span id="workbench-status" class="status"></span>
+          </div>
+          <div class="workbench-grid">
+            <section class="panel script-panel" aria-labelledby="script-title">
+              <div class="panel-header">
+                <div class="panel-heading">
+                  <h2 id="script-title">分镜台词</h2>
+                  <span id="line-count" class="muted mono"></span>
+                </div>
+                <div class="actions">
+                  <button id="paste-script" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-split"/></svg><span>智能拆句导入</span></button>
+                  <button id="save-project" class="button secondary small" type="button">保存项目</button>
+                </div>
+              </div>
+              <fieldset id="script-fields">
+                <div id="line-editor" class="line-editor"></div>
+                <button id="add-line" class="button add-line" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>添加台词</button>
+                <details class="settings">
+                  <summary>项目设置</summary>
+                  <div class="form-grid">
+                    <label class="wide">项目标题<input id="edit-title" maxlength="120" required></label>
+                    <label>画面比例<input id="edit-aspect" maxlength="16" required></label>
+                    <label>画风<input id="edit-style" maxlength="60" required></label>
+                    <label>项目模式<input id="edit-mode" maxlength="40" required></label>
+                  </div>
+                </details>
+              </fieldset>
+            </section>
+
+            <aside class="audio-column inspector" aria-label="声音检查器">
+              <section class="panel audio-panel" aria-labelledby="audio-title">
+                <div class="panel-header">
+                  <h2 id="audio-title">声音工作台</h2>
+                  <span id="saved-state" class="muted"></span>
+                </div>
+                <fieldset id="audio-fields" class="audio-fields">
+                  <legend class="field-title">声音来源</legend>
+                  <div class="source-list">
+                    <label class="source">
+                      <input type="radio" name="voice-source" value="uploaded">
+                      <svg class="source-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-mic"/></svg>
+                      <span><strong>拖入我自己录的口播</strong><small>听音对轴 · WAV、MP3、M4A、MP4、MOV</small></span>
+                    </label>
+                    <label class="source">
+                      <input type="radio" name="voice-source" value="minimax">
+                      <svg class="source-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-wave"/></svg>
+                      <span><strong>用我的 MiniMax 克隆音色</strong><small>逐句生成 · 使用 MiniMax 额度</small></span>
+                    </label>
+                    <label class="source">
+                      <input type="radio" name="voice-source" value="demo_tts">
+                      <svg class="source-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-speaker"/></svg>
+                      <span><strong>免费快速试听音</strong><small>macOS 系统语音 · 不耗额度</small></span>
+                    </label>
+                  </div>
+                  <div id="upload-slot" class="upload-slot" hidden>
+                    <label id="drop-zone" for="voice-file">
+                      <strong>拖放录音，或点此选择文件</strong>
+                      <span id="recording-name" class="muted">尚未上传</span>
+                    </label>
+                    <input id="voice-file" class="visually-hidden" type="file" accept=".wav,.mp3,.m4a,.mp4,.mov">
+                  </div>
+                  <div class="actions voice-trim-controls">
+                    <label class="check-line" for="upload-auto-cut"><input id="upload-auto-cut" type="checkbox"> 自动去气口精剪</label>
+                    <button id="voice-trim" type="button" class="button secondary small">去气口精剪当前口播</button>
+                  </div>
+                  <p id="trim-report" class="notice" role="status" hidden></p>
+                  <label class="bgm-label" for="bgm">背景配乐</label>
+                  <select id="bgm"><option value="">无配乐</option></select>
+                </fieldset>
+                <div class="audio-actions">
+                  <button id="build-audio" class="button primary full" type="button">生成声音小样</button>
+                  <button id="quick-preview-audio" class="button secondary full" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-play"/></svg><span>一键配音并出 15 秒样片</span></button>
+                  <div id="busy-indicator" class="busy-indicator" role="status" hidden>
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="busy-text"></span>
+                    <output id="elapsed" class="mono"></output>
+                  </div>
+                  <div id="audio-quick-progress" class="quick-progress" hidden>
+                    <ol id="audio-quick-stages" class="quick-stages" aria-label="样片生成阶段">
+                      <li>配音中</li><li>锁定时间轴</li><li>渲染前 15 秒</li><li>完成</li>
+                    </ol>
+                    <progress id="audio-quick-meter" max="100" value="0" aria-label="快速样片进度"></progress>
+                    <p id="audio-quick-message" class="notice" role="status" hidden></p>
+                  </div>
+                  <p id="work-message" class="notice" role="status" hidden></p>
+                </div>
+              </section>
+
+              <section id="preview" class="panel preview-panel" aria-labelledby="preview-title" hidden>
+                <div class="panel-header">
+                  <h2 id="preview-title">声音小样</h2>
+                  <span id="preview-duration" class="mono duration"></span>
+                </div>
+                <div class="preview-content">
+                  <audio id="audio-player" controls preload="metadata" aria-label="声音小样播放器"></audio>
+                  <div class="timeline-toolbar">
+                    <div><span class="field-title">台词时间轴</span><small id="alignment-method" class="muted"></small></div>
+                    <button id="play-opening" class="button secondary small" type="button">试听前 3 秒</button>
+                  </div>
+                  <progress id="playback-progress" aria-label="声音小样播放进度" value="0" max="1"></progress>
+                  <div id="cues" class="cues" aria-label="点击台词跳到对应时间码"></div>
+                  <p id="sfx-warning" class="muted sfx-warning" hidden></p>
+                  <button id="lock-audio" class="button lock full" type="button">锁定声音并进入渲染</button>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <section id="stage-two" aria-labelledby="stage-two-title" hidden>
+          <div class="render-layout">
+            <div class="render-canvas">
+              <div class="page-heading">
+                <div>
+                  <button id="back-audio" class="link-button" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>剧本与声音</span></button>
+                  <h1 id="stage-two-title">画风与渲染</h1>
+                  <p id="render-project" class="muted"></p>
+                </div>
+                <span id="render-audio-status" class="status"></span>
+              </div>
+              <section aria-labelledby="skins-title">
+                <div class="render-options">
+                  <div class="panel-heading">
+                    <h2 id="skins-title">画风</h2>
+                    <div id="aspect-picker" class="aspect-picker segmented" role="group" aria-label="渲染比例">
+                      <button type="button" data-aspect="9x16" aria-pressed="false">9:16 竖屏</button>
+                      <button type="button" data-aspect="16x9" aria-pressed="false">16:9 横屏</button>
+                    </div>
+                  </div>
+                  <details class="render-select">
+                    <summary>下拉选择</summary>
+                    <label>画风
+                      <select id="render-style" name="style">
+                        <option value="胡泊电影科普" selected>胡泊电影科普</option>
+                        <option value="复古剪纸">复古剪纸</option><option value="超现实拼贴">超现实拼贴</option>
+                        <option value="手绘笔记">手绘笔记</option><option value="黑底科技">黑底科技</option>
+                        <option value="立体卡通">立体卡通</option><option value="扁平流程图">扁平流程图</option>
+                        <option value="复古报刊">复古报刊</option><option value="霓虹赛博">霓虹赛博</option>
+                      </select>
+                    </label>
+                  </details>
+                  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);">
+                      节奏
+                      <select id="render-pace" name="pace" style="width:auto;min-width:155px;">
+                        <option value="fast" selected>紧凑抓眼球（前 3 秒高密）</option>
+                        <option value="standard">标准电影节奏</option>
+                        <option value="calm">舒缓纪录片节奏</option>
+                      </select>
+                    </label>
+                    <label class="inline-check" style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);">
+                      <input id="render-nosub" type="checkbox">无字幕纯画面轨（真人口播混剪 B-roll 用）
+                    </label>
+                  </div>
+                </div>
+                <div id="skin-grid" class="skin-grid" role="group" aria-label="画风预览与换皮"></div>
+                <div id="still-grid" class="still-grid" aria-label="关键静帧" hidden></div>
+              </section>
+            </div>
+            <aside class="inspector render-inspector" aria-labelledby="monitor-title">
+              <div class="panel-header">
+                <h2 id="monitor-title">监看器</h2>
+                <div id="monitor-switch" class="segmented" role="group" aria-label="监看内容" hidden>
+                  <button type="button" data-monitor="skin" aria-controls="render-skin-preview" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-image"/></svg>画风</button>
+                  <button type="button" data-monitor="opening" aria-controls="opening-result" aria-pressed="false">开头</button>
+                  <button type="button" data-monitor="full" aria-controls="full-result" aria-pressed="true">成片</button>
+                </div>
+              </div>
+              <div id="render-monitor" class="render-monitor" data-aspect="9x16">
+                <div id="render-skin-preview" class="monitor-placeholder">
+                  <img width="360" height="640" alt="">
+                </div>
+                <div id="opening-result" class="render-result" hidden>
+                  <video id="opening-video" controls playsinline preload="metadata" aria-label="黄金开头样片"></video>
+                </div>
+                <div id="full-result" class="render-result" hidden>
+                  <video id="full-video" controls playsinline preload="metadata" aria-label="完整成片"></video>
+                </div>
+                <p id="monitor-empty" class="muted" hidden>请选择一种画风。</p>
+              </div>
+              <p id="opening-meta" class="muted mono" hidden></p>
+              <div id="full-version-bar" class="version-bar" hidden>
+                <label>成片版本<select id="full-versions"></select></label>
+              </div>
+              <div id="render-next" class="delivery-actions" hidden>
+                <button id="render-publish" class="button" type="button">去做封面并发布</button>
+                <button id="open-review" class="link-button" type="button">去审片返修</button>
+              </div>
+              <div id="render-controls" class="render-controls" role="group" aria-label="渲染步骤">
+                <button id="render-stills" class="button primary" type="button" disabled>生成关键静帧</button>
+                <button id="render-preview15" class="button secondary" type="button" disabled>预览前 15 秒</button>
+                <button id="render-full" class="button secondary" type="button" disabled>渲染全片</button>
+              </div>
+              <div id="render-feedback-box" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2, rgba(127,127,127,0.06));">
+                <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">看样片直接提修改意见（自动附带当前播放秒数）</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input id="render-quick-feedback" type="text" placeholder="例如：前 3 秒节奏慢、想加快切镜" style="flex:1;min-width:0;">
+                  <button id="render-save-feedback" class="button secondary small" type="button">记入批注</button>
+                  <button id="render-copy-feedback" class="button secondary small" type="button">复制给 AI 改</button>
+                </div>
+                <p id="render-feedback-message" class="notice" role="status" hidden style="margin-top:6px;"></p>
+              </div>
+              <div id="render-unlocked" class="render-unlocked" hidden>
+                <p class="notice" role="status">尚未生成并锁定声音</p>
+                <div class="actions">
+                  <button id="quick-preview-render" class="button primary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-play"/></svg><span>一键配音并出 15 秒样片</span></button>
+                  <button id="render-go-audio" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-document"/></svg><span>前往剧本与声音</span></button>
+                </div>
+              </div>
+              <button id="render-copy-sample" class="button secondary" type="button" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg><span>复制并换画风</span></button>
+              <div id="render-quick-progress" class="quick-progress" hidden>
+                <ol id="render-quick-stages" class="quick-stages" aria-label="样片生成阶段">
+                  <li>配音中</li><li>锁定时间轴</li><li>渲染前 15 秒</li><li>完成</li>
+                </ol>
+                <progress id="render-quick-meter" max="100" value="0" aria-label="快速样片进度"></progress>
+                <p id="render-quick-message" class="notice" role="status" hidden></p>
+              </div>
+              <p id="render-settings-message" class="notice" role="status" hidden></p>
+              <p id="stills-message" class="notice" role="status" hidden></p>
+              <p id="preview15-note" class="muted">先生成当前画风的关键静帧。</p>
+              <p id="full-note" class="muted" hidden>检查前 15 秒样片后即可渲染全片。</p>
+              <div id="preview15-progress" class="render-progress" hidden>
+                <p id="preview15-message" class="notice" role="status"></p>
+                <progress id="preview15-meter" max="100" value="0" aria-label="黄金开头渲染进度"></progress>
+              </div>
+              <div id="full-progress" class="render-progress" hidden>
+                <p id="full-message" class="notice" role="status"></p>
+                <progress id="full-meter" max="100" value="0" aria-label="完整成片渲染进度"></progress>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="stage-three" aria-labelledby="review-title" hidden>
+          <div class="page-heading">
+            <div>
+              <button id="back-render" class="link-button" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>画风与渲染</span></button>
+              <h1 id="review-title">审片返修</h1>
+              <p id="review-project" class="muted"></p>
+            </div>
+            <button id="open-publish" class="button secondary" type="button">进入打包发布</button>
+          </div>
+          <div class="delivery-actions">
+            <button id="revision-copy" class="button secondary" type="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg>生成并复制返修单</button>
+            <button id="revision-auto" class="button primary" type="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-send"/></svg>交给 Codex 返修并重渲</button>
+            <a id="revision-download" class="button secondary" download hidden>下载返修单</a>
+          </div>
+          <p id="review-message" class="notice delivery-notice" role="status" hidden></p>
+          <div id="revision-progress" class="delivery-notice" hidden>
+            <p id="revision-message" class="notice" role="status"></p>
+            <progress id="revision-meter" max="100" value="0" aria-label="自动返修进度"></progress>
+          </div>
+          <textarea id="revision-text" class="delivery-notice" aria-label="可复制返修工单" rows="6" readonly hidden></textarea>
+          <div class="review-layout">
+            <section class="panel review-player" aria-label="成片对比与播放">
+              <div class="review-selectors">
+                <label>成片版本<select id="review-versions"></select></label>
+                <label class="check-line"><input id="review-compare" type="checkbox" disabled> 并排对比</label>
+                <label id="review-compare-picker" hidden>对比版本<select id="review-compare-versions"></select></label>
+              </div>
+              <div class="review-players">
+                <div class="review-screen">
+                  <div class="review-frame">
+                    <video id="review-video" playsinline preload="auto" aria-label="主审版本"></video>
+                    <div id="review-boxes" class="review-overlay" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div id="review-secondary" class="review-screen" hidden>
+                  <div class="review-frame">
+                    <video id="review-compare-video" muted playsinline preload="auto" aria-label="对比版本"></video>
+                    <div id="review-compare-boxes" class="review-overlay" aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="review-track">
+                <input id="review-seek" type="range" min="0" max="1" step="any" value="0" aria-label="审片进度">
+                <div id="review-marks" class="review-marks"></div>
+              </div>
+              <div class="review-controls">
+                <button id="review-play" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-play"/></svg><span>播放</span></button>
+                <output id="review-timecode" class="mono" aria-label="当前时间码">00:00.00</output>
+                <label>倍速
+                  <select id="review-speed">
+                    <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                    <option value="0.75">0.75×</option><option value="1" selected>1×</option>
+                    <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                  </select>
+                </label>
+                <button id="review-global" class="button secondary small" type="button" disabled>添加全局批注</button>
+              </div>
+              <small class="muted">拖动画面画红框 · Space 播放/暂停 · ← / → 逐帧 · [ / ] 倍速</small>
+            </section>
+            <aside class="inspector review-sidebar" aria-label="审片批注">
+              <h2>批注 <span id="review-count" class="muted mono"></span></h2>
+              <form id="review-form" hidden>
+                <p id="review-region" class="muted"></p>
+                <img id="review-thumbnail" alt="带框画面截图" hidden>
+                <div id="review-tags" class="review-tags" role="group" aria-label="批注标签"></div>
+                <label>修改意见<textarea id="review-feedback" maxlength="2000" required rows="3"></textarea></label>
+                <div class="delivery-actions">
+                  <button id="review-save" class="button primary small" type="submit">保存批注</button>
+                  <button id="review-cancel" class="button secondary small" type="button">取消</button>
+                </div>
+              </form>
+              <div id="review-notes" class="review-notes"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="stage-four" aria-labelledby="publish-title" hidden>
+          <div class="page-heading">
+            <div>
+              <button id="publish-back" class="link-button" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>审片返修</span></button>
+              <h1 id="publish-title">打包发布</h1>
+              <p id="publish-project" class="muted"></p>
+            </div>
+          </div>
+          <div id="sample-kit-entry" class="kit-panel" hidden>
+            <button id="sample-kit-copy" class="button" type="button">复制样例以制作封面和运营包</button>
+          </div>
+          <section id="publish-kit" class="panel kit-panel" aria-labelledby="kit-heading" hidden>
+            <div class="panel-header">
+              <h2 id="kit-heading">发布运营包</h2>
+              <button id="kit-generate" class="button primary" type="button">一键生成发布运营包</button>
+            </div>
+            <div id="kit-result" hidden>
+              <section class="kit-row" aria-labelledby="kit-cover-label">
+                <h3 id="kit-cover-label">推荐封面短字</h3>
+                <div><span id="kit-badge" class="muted"></span><p id="kit-headline"></p><p id="kit-subtitle"></p></div>
+              </section>
+              <section class="kit-row" aria-labelledby="kit-titles-label">
+                <h3 id="kit-titles-label">发布标题</h3><ol id="kit-titles" class="kit-list"></ol>
+              </section>
+              <section class="kit-row" aria-labelledby="kit-tags-label">
+                <h3 id="kit-tags-label">话题标签</h3><div id="kit-tags" class="kit-line"></div>
+              </section>
+              <section class="kit-row" aria-labelledby="kit-comments-label">
+                <h3 id="kit-comments-label">置顶评论</h3><ul id="kit-comments" class="kit-list"></ul>
+              </section>
+              <section class="kit-row" aria-labelledby="kit-copy-label">
+                <h3 id="kit-copy-label">可直接发布</h3><div id="kit-copy" class="kit-line"></div>
+              </section>
+              <div class="delivery-actions">
+                <button id="kit-cover" class="button" type="button">填入封面工坊并生成封面</button>
+                <button id="kit-copy-all" class="button" type="button">一键复制全部文案</button>
+              </div>
+            </div>
+            <p id="kit-message" class="notice" role="status" hidden></p>
+            <textarea id="kit-clipboard" rows="4" aria-label="待复制文案" readonly hidden></textarea>
+          </section>
+          <section id="cover-workshop" class="panel cover-workshop" aria-labelledby="cover-heading">
+            <div class="panel-header"><h2 id="cover-heading">9:16 封面工坊</h2></div>
+            <div class="cover-workspace">
+              <form id="cover-form">
+                <fieldset id="cover-fields" class="form-grid">
+                  <label class="wide">封面主标题<input id="cover-title" name="title" maxlength="120" required></label>
+                  <label class="wide">副标题<input id="cover-subtitle" name="subtitle" maxlength="220"></label>
+                  <label>顶部角标<input id="cover-badge" name="badge" maxlength="80" placeholder="小D随变剧 · EP01"></label>
+                  <label>画风<select id="cover-style" name="style"></select></label>
+                  <fieldset class="wide cover-layout-field">
+                    <legend>版式</legend>
+                    <div id="cover-layouts" class="segmented cover-layouts"></div>
+                  </fieldset>
+                  <div class="wide actions">
+                    <button id="cover-generate" type="submit" class="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-image"/></svg>生成 9:16 封面</button>
+                  </div>
+                </fieldset>
+                <p id="cover-message" class="notice" role="status" hidden></p>
+              </form>
+              <figure class="cover-proof">
+                <div class="cover-frame">
+                  <span id="cover-empty" class="muted">封面预览</span>
+                  <img id="cover-preview" width="1080" height="1920" alt="生成的竖屏封面" hidden>
+                </div>
+                <figcaption><span class="muted">1080 × 1920</span><a id="cover-download" download="cover_9x16.png" hidden>下载 PNG</a></figcaption>
+              </figure>
+            </div>
+          </section>
+          <section id="repurpose-workshop" class="workshop-block" aria-labelledby="repurpose-title">
+            <div class="panel-header"><h2 id="repurpose-title">一鱼多吃 · 多平台分发</h2>
+              <button id="repurpose-generate" class="button secondary" type="button">一键生成多平台成品</button>
+            </div>
+            <div id="repurpose-result" hidden>
+              <div id="repurpose-tabs" class="segmented" role="group" aria-label="分发平台">
+                <button type="button" data-platform="xiaohongshu" aria-controls="xhs-content" aria-pressed="true">小红书图文</button>
+                <button type="button" data-platform="wechat_article" aria-controls="wechat-content" aria-pressed="false">公众号排版</button>
+                <button type="button" data-platform="social_thread" aria-controls="social-content" aria-pressed="false">即刻 / X 短帖</button>
+              </div>
+              <div id="xhs-content" class="platform-content">
+                <div id="xhs-copy"></div>
+                <div class="actions">
+                  <button id="xhs-copy-all" class="button secondary" type="button">复制整篇图文</button>
+                  <button id="slides-generate" class="button secondary" type="button">生成 3:4 轮播卡片</button>
+                </div>
+                <div id="slide-gallery"></div>
+              </div>
+              <div id="wechat-content" class="platform-content" hidden>
+                <iframe id="article-preview" sandbox title="公众号内联排版预览"></iframe>
+                <button id="article-copy" class="button secondary" type="button">复制公众号 HTML</button>
+              </div>
+              <div id="social-content" class="platform-content" hidden><div id="social-copy"></div></div>
+            </div>
+            <textarea id="repurpose-clipboard" aria-label="手动复制内容" rows="4" readonly hidden></textarea>
+            <p id="repurpose-message" class="notice" role="status" hidden></p>
+          </section>
+          <section id="subtitle-workshop" class="workshop-block" aria-labelledby="subtitle-title">
+            <h2 id="subtitle-title">字幕文件导出（SRT / ASS）</h2>
+            <div class="actions subtitle-actions">
+              <div id="subtitle-styles" class="segmented" role="group" aria-label="字幕风格">
+                <button type="button" data-preset="viral_gold" aria-pressed="true">暖金高光</button>
+                <button type="button" data-preset="apple_clean" aria-pressed="false">苹果极简</button>
+                <button type="button" data-preset="cinema_sub" aria-pressed="false">电影暗底</button>
+              </div>
+              <button id="subtitle-export" class="button secondary" type="button">导出字幕文件</button>
+            </div>
+            <div id="subtitle-links" class="actions"></div>
+            <p id="subtitle-message" class="notice" role="status" hidden></p>
+          </section>
+          <section id="opencli-direct-publish" class="panel" aria-labelledby="opencli-publish-title">
+            <div class="panel-header">
+              <h2 id="opencli-publish-title">一键多平台分发（抖音 / 小红书 · OpenCLI）</h2>
+              <span class="muted">复用当前 Chrome 登录态，免手动进草稿确认</span>
+            </div>
+            <p class="muted">抖音支持定时自动直发（到点自动发出，无需进草稿箱确认，窗口须为 2 小时至 14 天内；留空自动设为 2 小时 15 分钟后）；小红书支持图文直接发布。B 站暂未开放上传接口。</p>
+            <form id="opencli-douyin-form" class="form-grid">
+              <label>抖音分发方式
+                <select id="opencli-dy-mode" name="mode">
+                  <option value="schedule" selected>定时自动直发（无需进草稿）</option>
+                  <option value="draft">仅存抖音草稿箱</option>
+                </select>
+              </label>
+              <label>定时发布时间（留空自动 +2h15m）
+                <input id="opencli-dy-schedule" type="datetime-local" name="schedule_at">
+              </label>
+              <label class="wide">抖音标题（最多 30 字）
+                <input id="opencli-dy-title" name="title" maxlength="30" required placeholder="自动填入当前项目标题">
+              </label>
+              <label class="wide">抖音文案与话题
+                <textarea id="opencli-dy-caption" name="caption" rows="2" maxlength="1000" placeholder="可粘贴发布运营包里的成品文案和 #话题"></textarea>
+              </label>
+              <label>可见范围
+                <select id="opencli-dy-visibility" name="visibility">
+                  <option value="public" selected>公开可见</option>
+                  <option value="friends">仅互关朋友</option>
+                  <option value="private">仅自己可见</option>
+                </select>
+              </label>
+              <label class="check-line">
+                <input id="opencli-dy-cover" type="checkbox" checked> 自动附带本项目封面图（优先 3:4 竖版封面）
+              </label>
+              <div class="wide actions">
+                <button id="opencli-dy-submit" class="button primary" type="submit">一键分发到抖音</button>
+              </div>
+              <p id="opencli-dy-message" class="wide notice" role="status" hidden></p>
+            </form>
+            <hr style="border:0;border-top:1px solid var(--border, rgba(128,128,128,.2));margin:16px 0;">
+            <form id="opencli-xhs-form" class="form-grid">
+              <label class="wide">小红书笔记标题（最多 20 字）
+                <input id="opencli-xhs-title" name="title" maxlength="20" required placeholder="自动填入当前项目标题">
+              </label>
+              <label class="wide">小红书图文正文（自动附带本项目 3:4 封面与轮播卡片）
+                <textarea id="opencli-xhs-content" name="content" rows="3" maxlength="1000" required placeholder="填写小红书笔记正文（可先在上方「一鱼多吃」一键生成后自动填入）"></textarea>
+              </label>
+              <label>话题标签（逗号分隔，无需 #）
+                <input id="opencli-xhs-topics" name="topics" placeholder="AI工具, 提示词技巧, 效率提升">
+              </label>
+              <label class="check-line">
+                <input id="opencli-xhs-draft" type="checkbox"> 仅存小红书草稿箱（不勾选则直接发布）
+              </label>
+              <div class="wide actions">
+                <button id="opencli-xhs-submit" class="button secondary" type="submit">一键发布到小红书</button>
+              </div>
+              <p id="opencli-xhs-message" class="wide notice" role="status" hidden></p>
+            </form>
+          </section>
+          <form id="publish-form" class="panel publish-form">
+            <div class="publish-modes" role="group" aria-label="发布模式">
+              <label class="publish-mode">
+                <input type="radio" name="publish-mode" value="daily" checked>
+                <span><strong>日常发布模式</strong><small>最新成片、建议标题与话题</small></span>
+              </label>
+              <label class="publish-mode">
+                <input type="radio" name="publish-mode" value="suibian">
+                <span><strong>抖音随变参赛模式</strong><small>自动加前 3 秒角标 · 30 秒、分辨率与竞品词检查</small></span>
+              </label>
+            </div>
+            <label id="publish-pad-row" class="check-line" hidden>
+              <input id="publish-pad" type="checkbox" checked> 不足 30 秒时尾部定格至 30.5 秒
+            </label>
+            <label class="check-line">
+              <input id="publish-install" type="checkbox"> 同时自动写入本机剪映专业版草稿箱（5 轨可编辑）
+            </label>
+            <button id="publish-build" class="button primary" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-box"/></svg>生成发布包</button>
+            <p id="publish-message" class="notice" role="status" hidden></p>
+          </form>
+          <section id="publish-receipt" class="panel publish-receipt" aria-label="发布包回执" hidden>
+            <div class="panel-header"><h2>发布包</h2><span id="publish-version" class="mono muted"></span></div>
+            <ul id="publish-checks" class="publish-checks" aria-label="合规检查"></ul>
+            <div class="publish-body">
+              <label>建议标题与话题<textarea id="publish-copy-text" rows="3" readonly></textarea></label>
+              <button id="publish-copy" class="button secondary small" type="button">复制发布文案</button>
+              <p id="publish-jianying" class="notice"></p>
+              <label id="publish-commands-row" hidden>手动复制和注册命令
+                <textarea id="publish-commands" rows="4" readonly></textarea>
+              </label>
+              <p id="publish-draft-path" class="muted publish-path"></p>
+              <div id="publish-links" class="delivery-actions"></div>
+              <video id="publish-video" controls playsinline preload="metadata" aria-label="发布成片预览"></video>
+            </div>
+          </section>
+        </section>
+      </div>
+      <section id="preferences" class="preferences" aria-labelledby="preferences-title" hidden>
+        <div class="page-heading"><h1 id="preferences-title">设置</h1></div>
+        <button id="settings-retry" class="button secondary" type="button" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg><span>重新读取设置</span></button>
+        <form id="settings-form" hidden>
+          <fieldset id="settings-fields">
+            <section class="preference-group" aria-labelledby="pref-voice">
+              <h2 id="pref-voice">配音与 MiniMax</h2>
+              <div class="preference-row">
+                <label for="pref-minimax-key">MiniMax API Key</label>
+                <div class="preference-field">
+                  <input id="pref-minimax-key" name="minimax_api_key" type="password" autocomplete="new-password" placeholder="输入新密钥" aria-describedby="pref-minimax-state">
+                  <div class="actions">
+                    <span id="pref-minimax-state" class="muted"></span>
+                    <button id="pref-minimax-clear" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg><span>清空密钥</span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="preference-row">
+                <label for="pref-minimax-voice">默认克隆音色 ID</label>
+                <input id="pref-minimax-voice" name="minimax_voice_id" autocomplete="off">
+              </div>
+              <div class="preference-row preference-test">
+                <button id="test-minimax" class="button secondary small" type="button" data-test="minimax"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试 MiniMax</span></button>
+                <p id="test-minimax-message" class="notice" role="status" hidden></p>
+              </div>
+            </section>
+            <section class="preference-group" aria-labelledby="pref-writing">
+              <h2 id="pref-writing">AI 写作引擎</h2>
+              <div class="preference-row">
+                <label for="pref-engine">默认写作引擎</label>
+                <select id="pref-engine" name="writing_engine">
+                  <option value="fast">极速本地</option>
+                  <option value="codex">Codex 深度创作</option>
+                  <option value="openai_compatible">自定义 API（OpenAI 兼容）</option>
+                </select>
+              </div>
+              <div class="preference-row">
+                <label for="pref-llm-url">Base URL</label>
+                <input id="pref-llm-url" name="llm_base_url" type="url" placeholder="https://api.openai.com/v1" spellcheck="false">
+              </div>
+              <div class="preference-row">
+                <label for="pref-llm-key">API Key</label>
+                <div class="preference-field">
+                  <input id="pref-llm-key" name="llm_api_key" type="password" autocomplete="new-password" placeholder="输入新密钥" aria-describedby="pref-llm-state">
+                  <span id="pref-llm-state" class="muted"></span>
+                </div>
+              </div>
+              <div class="preference-row">
+                <label for="pref-llm-model">Model 名称</label>
+                <input id="pref-llm-model" name="llm_model" spellcheck="false">
+              </div>
+              <div class="preference-row preference-test">
+                <div class="actions">
+                  <button id="test-codex" class="button secondary small" type="button" data-test="codex"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试 Codex</span></button>
+                  <button id="test-llm" class="button secondary small" type="button" data-test="llm"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试 API</span></button>
+                </div>
+                <div>
+                  <p id="test-codex-message" class="notice" role="status" hidden></p>
+                  <p id="test-llm-message" class="notice" role="status" hidden></p>
+                </div>
+              </div>
+            </section>
+            <section class="preference-group" aria-labelledby="pref-render">
+              <h2 id="pref-render">画风与剪映</h2>
+              <div class="preference-row">
+                <label for="pref-style">默认 9:16 画风</label>
+                <select id="pref-style" name="default_style"></select>
+              </div>
+              <div class="preference-row">
+                <label for="pref-jianying">剪映草稿目录</label>
+                <div class="preference-field">
+                  <input id="pref-jianying" name="jianying_drafts_dir" type="text" spellcheck="false" aria-describedby="pref-jianying-state">
+                  <span id="pref-jianying-state" class="directory-state muted"></span>
+                </div>
+              </div>
+              <div class="preference-row preference-test">
+                <button id="test-jianying" class="button secondary small" type="button" data-test="jianying"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试目录</span></button>
+                <p id="test-jianying-message" class="notice" role="status" hidden></p>
+              </div>
+            </section>
+            <section class="preference-group" aria-labelledby="pref-media">
+              <h2 id="pref-media">热点雷达与 BGM</h2>
+              <div class="preference-row">
+                <label for="pref-keywords">热点关注词</label>
+                <input id="pref-keywords" name="trend_keywords" type="text" placeholder="用空格、逗号或顿号分隔">
+              </div>
+              <div class="preference-row">
+                <label for="pref-bgm-path">个人 BGM 曲库</label>
+                <div class="preference-field">
+                  <ul id="pref-bgm-list" class="preference-paths" aria-label="已添加的配乐"></ul>
+                  <div class="preference-path-add">
+                    <input id="pref-bgm-path" type="text" placeholder="本地音频文件的绝对路径" spellcheck="false">
+                    <button id="pref-bgm-add" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg><span>添加</span></button>
+                  </div>
+                  <p id="pref-bgm-message" class="notice" role="status" hidden></p>
+                </div>
+              </div>
+            </section>
+            <section class="preference-group" aria-labelledby="pref-douyin">
+              <h2 id="pref-douyin">抖音双通道接入（官方 CLI + TikHub）</h2>
+              <div class="preference-row">
+                <label for="pref-douyin-cli-path">官方 CLI（douyin-open-cli）</label>
+                <div class="preference-field">
+                  <input id="pref-douyin-cli-path" name="douyin_cli_path" type="text" placeholder="留空自动检测 ~/.local/bin/douyin-open-cli" spellcheck="false">
+                  <span id="pref-douyin-cli-state" class="muted">正在检测安装与登录状态…</span>
+                </div>
+              </div>
+              <div class="preference-row preference-test">
+                <div class="actions">
+                  <button id="test-douyin_cli" class="button secondary small" type="button" data-test="douyin_cli"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试官方 CLI</span></button>
+                  <button id="douyin-qr-open" class="button secondary small" type="button" aria-haspopup="dialog" aria-controls="douyin-qr-dialog"><span>扫码登录抖音</span></button>
+                </div>
+                <p id="test-douyin_cli-message" class="notice" role="status" hidden></p>
+              </div>
+              <div class="preference-row">
+                <label for="pref-tikhub-key">TikHub API Key</label>
+                <div class="preference-field">
+                  <input id="pref-tikhub-key" name="tikhub_api_key" type="password" autocomplete="new-password" placeholder="输入 TikHub API Key（不碰主号 Cookie）" aria-describedby="pref-tikhub-state">
+                  <div class="actions">
+                    <span id="pref-tikhub-state" class="muted"></span>
+                    <button id="pref-tikhub-clear" class="button secondary small" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg><span>清空密钥</span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="preference-row">
+                <label for="pref-tikhub-url">TikHub Base URL</label>
+                <input id="pref-tikhub-url" name="tikhub_base_url" type="url" placeholder="https://api.tikhub.io" spellcheck="false">
+              </div>
+              <div class="preference-row preference-test">
+                <button id="test-tikhub" class="button secondary small" type="button" data-test="tikhub"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-pulse"/></svg><span>测试 TikHub</span></button>
+                <p id="test-tikhub-message" class="notice" role="status" hidden></p>
+              </div>
+              <p class="muted">配置 TikHub 后，「今日热点」将自动接入抖音热榜，「爆款拆解」支持粘贴抖音分享口令直接解析。</p>
+            </section>
+            <section class="preference-group" aria-labelledby="pref-opencli">
+              <h2 id="pref-opencli">OpenCLI 全平台只读查询（小红书 / 抖音 / B站 / 知乎 / X）</h2>
+              <div class="preference-row">
+                <label>本机运行与插件状态</label>
+                <div class="preference-field">
+                  <span id="opencli-status-text" class="muted">点击「刷新状态」检测 OpenCLI 与 Chrome 扩展连接…</span>
+                </div>
+              </div>
+              <div class="preference-row preference-test">
+                <div class="actions">
+                  <button id="opencli-refresh" class="button secondary small" type="button">刷新状态</button>
+                  <button id="opencli-check-update" class="button secondary small" type="button">检查更新</button>
+                  <button id="opencli-upgrade" class="button secondary small" type="button">一键更新到最新版</button>
+                </div>
+                <p id="opencli-settings-message" class="notice" role="status" hidden></p>
+              </div>
+              <p class="muted">安全边界：本工作台仅开放 OpenCLI 只读查询（不自动发帖/评论）。建议在 Chrome 单独建一个「小号 Profile」加载 Browser Bridge 扩展并登录平台，且定期点「一键更新」同步最新适配。</p>
+            </section>
+            <div class="preferences-footer">
+              <button id="settings-save" class="button primary" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg><span>保存设置</span></button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="settings-message" class="notice" role="status" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="douyin-qr-dialog" aria-labelledby="douyin-qr-title">
+    <div class="dialog-header">
+      <h2 id="douyin-qr-title">抖音官方 CLI 扫码登录</h2>
+      <button class="button icon" type="button" data-close="douyin-qr-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+    </div>
+    <div class="dialog-body douyin-qr-stage">
+      <p id="douyin-qr-message" class="notice" role="status">正在向抖音官方 CLI 请求登录二维码…</p>
+      <img id="douyin-qr-img" class="douyin-qr-img" alt="抖音官方登录二维码" hidden>
+      <p id="douyin-qr-expiry" class="muted" hidden></p>
+    </div>
+    <div class="dialog-footer">
+      <button id="douyin-qr-refresh" class="button secondary" type="button">重新获取二维码</button>
+      <button id="douyin-qr-complete" class="button primary" type="button">我已扫码，确认授权</button>
+    </div>
+  </dialog>
+
+  <dialog id="douyin-videos-dialog" aria-labelledby="douyin-videos-title">
+    <div class="dialog-header">
+      <h2 id="douyin-videos-title">我的抖音作品（官方 CLI）</h2>
+      <button class="button icon" type="button" data-close="douyin-videos-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="actions">
+        <button id="douyin-videos-refresh" class="button secondary small" type="button">刷新作品列表</button>
+        <button id="douyin-videos-login" class="button primary small" type="button" hidden>去扫码登录</button>
+      </div>
+      <p id="douyin-videos-message" class="notice" role="status" hidden></p>
+      <ul id="douyin-videos-list" class="director-list"></ul>
+    </div>
+  </dialog>
+
+  <dialog id="create-dialog" aria-labelledby="create-title">
+    <form id="create-form">
+      <div class="dialog-header">
+        <h2 id="create-title">新建视频项目</h2>
+        <button class="button icon" type="button" data-close="create-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+      </div>
+      <div class="dialog-body form-grid">
+        <label class="wide">项目标题<input id="create-project-title" name="title" maxlength="120" required autofocus></label>
+        <label class="wide">比例<select id="create-aspect" name="aspect"><option value="9x16">9:16 竖屏</option><option value="16x9">16:9 横屏</option><option value="1x1">1:1 方形</option></select></label>
+        <div class="wide skin-choice">
+          <label>画风
+            <select id="create-style" name="style">
+              <option value="胡泊电影科普" selected data-tagline="午夜深炭与琥珀暖金 · 电影级深度科普" data-best-for="深度科普、AI 方法论、认知拆解、真人口播混剪">胡泊电影科普</option>
+              <option value="复古剪纸" data-tagline="职场情绪吐槽 · 复古纸艺" data-best-for="职场故事、观点对照、反差开场">复古剪纸</option>
+              <option value="超现实拼贴" data-tagline="把抽象概念变成有反差的拼贴画面" data-best-for="概念拆解、知识科普、抽象观点">超现实拼贴</option>
+              <option value="手绘笔记" data-tagline="像翻开一本手账，边画边讲" data-best-for="教程、步骤说明、经验复盘">手绘笔记</option>
+              <option value="黑底科技" data-tagline="用深色界面和光线讲清技术细节" data-best-for="AI 工具、技术原理、功能演示" data-portrait-only>黑底科技</option>
+              <option value="立体卡通" data-tagline="用立体角色和道具把原理演出来" data-best-for="科学实验、角色故事、产品原理" data-portrait-only>立体卡通</option>
+              <option value="扁平流程图" data-tagline="用图标和连线把复杂步骤理顺" data-best-for="工作流程、操作教程、前后对比" data-portrait-only>扁平流程图</option>
+              <option value="复古报刊" data-tagline="用老报纸的版面讲事件和观点" data-best-for="热点盘点、行业观察、故事回顾" data-portrait-only>复古报刊</option>
+              <option value="霓虹赛博" data-tagline="用霓虹城市和数字光效讲未来" data-best-for="虚拟世界、数字人、未来题材" data-portrait-only>霓虹赛博</option>
+            </select>
+          </label>
+          <div id="create-skin-preview" class="skin-preview">
+            <img width="360" height="640" alt="">
+            <p class="muted" aria-live="polite"></p>
+          </div>
+        </div>
+        <label class="wide">台词<textarea name="lines" rows="4" placeholder="可选，每行一句"></textarea></label>
+        <p id="create-error" class="notice wide" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" data-close="create-dialog">取消</button>
+        <button id="submit-create" class="button primary" type="submit">创建项目</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="project-dialog" aria-labelledby="project-dialog-title">
+    <form id="project-form">
+      <div class="dialog-header">
+        <h2 id="project-dialog-title"></h2>
+        <button class="button icon" type="button" data-close="project-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+      </div>
+      <div class="dialog-body preference-field">
+        <label id="project-name-row">项目标题<input id="project-name" maxlength="120" required autofocus></label>
+        <div id="project-copy-fields" class="preference-field" hidden>
+          <label>画风<select id="project-copy-style"></select></label>
+          <label class="check-line"><input id="project-keep-audio" type="checkbox">保留已配声音</label>
+          <p id="project-copy-note" class="muted" hidden>只读样例复制为可编辑项目，可导入新台词。</p>
+        </div>
+        <p id="project-delete-note" hidden></p>
+        <p id="project-dialog-message" class="notice" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" data-close="project-dialog"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg>取消</button>
+        <button id="project-dialog-submit" class="button primary" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg><span>保存</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="paste-dialog" aria-labelledby="paste-title">
+    <form id="paste-form">
+      <div class="dialog-header">
+        <h2 id="paste-title">智能拆句导入</h2>
+        <button class="button icon" type="button" data-close="paste-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+      </div>
+      <div class="dialog-body">
+        <label>粘贴连续口播稿，确认后追加到现有分镜
+          <textarea id="paste-text" rows="7" required autofocus></textarea>
+        </label>
+        <div id="split-result" class="split-result" hidden>
+          <p id="split-summary" class="muted" aria-live="polite"></p>
+          <ol id="split-lines"></ol>
+        </div>
+        <p id="split-message" class="notice" role="status" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button id="split-preview" class="button primary" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-split"/></svg><span>智能拆句预览</span></button>
+        <button id="split-apply" class="button primary" type="button" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg><span>确认写入分镜</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="video-dialog" class="video-dialog" aria-labelledby="video-title">
+    <div class="dialog-header">
+      <h2 id="video-title"></h2>
+      <button class="button icon" type="button" data-close="video-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+    </div>
+    <video id="sample-video" controls playsinline preload="metadata" aria-label="成片预览"></video>
+  </dialog>
+  <dialog id="still-dialog" class="still-dialog" aria-labelledby="still-title">
+    <div class="dialog-header">
+      <h2 id="still-title"></h2>
+      <button class="button icon" type="button" data-close="still-dialog" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg></button>
+    </div>
+    <img id="still-expanded" alt="">
+  </dialog>
+</body>
+</html>

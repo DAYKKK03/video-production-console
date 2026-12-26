@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>复古剪纸 · 9:16 通用模板</title>
+<!-- 通用竖屏剪纸母版。剪纸和转场源自横屏模板，竖屏安全区参考第 6 条。
+     内容由 timeline.js 的镜头、时间码、字幕和关键词驱动。window.seek(t) 可独立定位任意帧。 -->
+<style>
+  html, body { margin: 0; padding: 0; background: #e8e0d0; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #stage canvas { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script src="timeline.js"></script>
+<script src="动效部件.js"></script>
+<script>
+'use strict';
+// ===== 底座：换内容时不用改 =====
+const NOSUB = /[?&]nosub=1/.test(location.search);   // 渲染时 render.mjs --no-subtitle 会加 ?nosub=1：不画字幕，回剪映统一加
+const FX_DEFAULT = true;   // v1.3 默认动效开关：true = 背景一直动、每个镜头慢推、镜头交界自动转场、纸片轻轻摇；false = 回到 v1.2 的样子
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const STEP = 15;   // 定格动画：纸片的动作按每秒 15 张走（一拍二）；改成 30 就是顺滑运动
+const TL = window.TL;
+
+// ---------- 字体（用户装的开源字体在前，后面是 macOS 自带的替代） ----------
+const F_HEAVY = '"Source Han Sans CN", "Lantinghei SC", "PingFang SC", sans-serif';   // 900：思源黑体 Heavy → 兰亭黑-简 Heavy
+const F_BODY = '"Source Han Sans CN", "PingFang SC", sans-serif';                       // 500–700：思源黑体 → 苹方
+const F_SERIF = '"Source Han Serif SC", "Songti SC", serif';                            // 900：思源宋体 Heavy → 宋体-简 Black
+const F_COND = '"Bebas Neue", "DIN Condensed", sans-serif';                              // 英文窄体大写：Bebas Neue → DIN Condensed Bold
+const fH = (s) => `900 ${s}px ${F_HEAVY}`;
+const fB = (w, s) => `${w} ${s}px ${F_BODY}`;
+const fS = (s) => `900 ${s}px ${F_SERIF}`;
+const fC = (s) => `400 ${s}px ${F_COND}`;
+
+// ---------- 配色（取自参考图，见风格说明） ----------
+const C = {
+  paper: '#e8e0d0', paperHi: '#f4ecdb', kraft: '#dacdb3', kraft2: '#cbbda7', cream: '#eddcc0',
+  orange: '#ef7200', orangeD: '#d56400', navy: '#132d4a', star: '#1d3b61', ink: '#221414', ink0: '#100704',
+  white: '#f3f2ee', edge: '#e6e8e9', grey: '#a6afb9', greyD: '#636a75', blueL: '#c1cbd7', blueL2: '#d4e2f3',
+  cd: '#d41928', lx: '#213e62',   // 强调色 A = 红（参考图没有红，用默认红）、B = 藏蓝（参考图自己的蓝）
+};
+
+// ---------- 强调色、关键词时间（通用） ----------
+// 「高亮」的词（TL.highlights）：role A = 红纸（C.cd），B = 藏蓝纸（C.lx），上面写亮纸色字；橙色只给版面部件，不上到内容块
+const ROLE_COL = { A: C.cd, B: C.lx };
+const roleOf = (w) => { const h = (TL.highlights || []).find((x) => x.text === w); return h ? (ROLE_COL[h.role] ? h.role : 'A') : null; };
+const hasMark = (k) => (typeof TL.has === 'function' ? TL.has(k) : !!(TL.marks && TL.marks[k]));
+const MS = (k, dflt) => (hasMark(k) ? TL.mark(k) : dflt);   // 关键词开始说的时间；没有这个词就用默认值，不抛错
+// 镜头表：没有镜头时整段算一个镜头
+const SHOT_SRC = (TL.shots && TL.shots.length) ? TL.shots : [{ id: 1, start: 0, end: TL.duration, title: TL.title || '', keywords: [] }];
+
+// ---------- 小工具 ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const outC = (p) => 1 - Math.pow(1 - p, 3);
+const inC = (p) => p * p * p;
+const inOutC = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const deg = (d) => d * Math.PI / 180;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(a, b, p) { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * p).toString(16).padStart(2, '0')).join(''); }
+function rgba(h, a) { const [r, gg, b] = hex(h); return `rgba(${r},${gg},${b},${a})`; }
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+const wCache = new Map();
+function tw(s, f) { const k = f + '|' + s; let v = wCache.get(k); if (v === undefined) { g.save(); g.font = f; v = g.measureText(s).width; g.restore(); wCache.set(k, v); } return v; }
+function text(ctx, s, x, y, f, col, align = 'center') { ctx.font = f; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
+// 窄体字：横向压到 sx（仿参考图表头的窄体大写）
+function textX(ctx, s, x, y, f, col, sx = 0.85, align = 'center') { ctx.save(); ctx.translate(x, y); ctx.scale(sx, 1); text(ctx, s, 0, 0, f, col, align); ctx.restore(); }
+
+// ---------- 定格时间：动作按 STEP 张/秒取样，事件时间提前 LEAD 秒，免得晚一拍 ----------
+const LEAD = 0.03;
+const stepT = (t) => Math.floor(t * STEP + 1e-6) / STEP;
+// 贴上去：t0 起 d 秒内，从放大、投影远落到原位；返回 null 表示还没贴
+function slap(tq, t0, d = 0.2, big = 0.22) {
+  if (tq < t0 - LEAD) return null;
+  const p = P(tq, t0 - LEAD, d), q = (1 - p) * (1 - p);
+  return { s: 1 + big * q, lift: q, r: 0.06 * q };
+}
+// 撕走：t0 起 d 秒内，抬起、放大、转着往 (dx, dy) 飞出去；返回 1 表示已经没了
+function peel(tq, t0, d = 0.3) { return tq < t0 - LEAD ? 0 : P(tq, t0 - LEAD, d); }
+// 停住的纸片轻轻摇（v1.3，动效.sway）：按定格时间 tq 取样，一拍二地摇；ph 每片不同，k 是幅度倍数。返回 {dy, r}；FX_DEFAULT 关掉时不摇
+const SW = (tq, ph, k = 1) => (FX_DEFAULT && window.动效 ? 动效.sway(tq, ph, { deg: 0.9 * k, dy: 2.5 * k, breath: 0 }) : { dy: 0, r: 0 });
+
+// ---------- 纸纹：细颗粒（一次生成，做成平铺图案） ----------
+function grainCanvas(n, amp, seed) {
+  const c = mk(n, n), x = c.getContext('2d'), id = x.createImageData(n, n), d = id.data, rnd = mulberry32(seed);
+  for (let i = 0; i < d.length; i += 4) { const v = rnd() < 0.5 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = Math.round(rnd() * amp); }
+  x.putImageData(id, 0, 0); return c;
+}
+let GRAIN, GRAIN_P;
+
+// ---------- 剪纸片：微折线边（剪刀剪的）+ 纸色 + 颗粒 + 轻微明暗；draw(ctx, w, h) 往纸上写字 ----------
+// 返回 {img, sh, cx, cy}：img 是纸片本身，sh 是投影（模糊过的剪影），cx/cy 是纸片中心在图里的位置
+const PAD = 26;
+function cutPoly(w, h, rnd, jag = 2.2) {
+  const pts = [], seg = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) { const u = i / n; pts.push([lerp(x0, x1, u) + (rnd() - 0.5) * jag, lerp(y0, y1, u) + (rnd() - 0.5) * jag]); } };
+  const nx = Math.max(2, Math.round(w / 140)), ny = Math.max(1, Math.round(h / 140));
+  seg(0, 0, w, 0, nx); seg(w, 0, w, h, ny); seg(w, h, 0, h, nx); seg(0, h, 0, 0, ny);
+  return pts;
+}
+function pathPoly(ctx, pts, ox = 0, oy = 0) { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x + ox, y + oy) : ctx.moveTo(x + ox, y + oy))); ctx.closePath(); }
+function shadowOf(img, blur = 7) {
+  const s = mk(img.width, img.height), x = s.getContext('2d');
+  x.filter = `blur(${blur}px)`; x.drawImage(img, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#1a1210'; x.fillRect(0, 0, s.width, s.height);
+  return s;
+}
+function paperCut(w, h, fill, opts = {}) {
+  const rnd = mulberry32(opts.seed || Math.round(w * 7 + h * 13));
+  const img = mk(w + PAD * 2, h + PAD * 2), x = img.getContext('2d');
+  const pts = opts.pts || cutPoly(w, h, rnd, opts.jag ?? 2.2);
+  pathPoly(x, pts, PAD, PAD); x.fillStyle = fill; x.fill();
+  x.save(); pathPoly(x, pts, PAD, PAD); x.clip();
+  const gr = x.createLinearGradient(PAD, PAD, PAD + w * 0.6, PAD + h * 1.4);
+  gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(60,40,20,0.10)');
+  x.fillStyle = gr; x.fillRect(0, 0, img.width, img.height);
+  x.globalAlpha = opts.grain ?? 0.5; x.fillStyle = GRAIN_P(x); x.fillRect(0, 0, img.width, img.height); x.globalAlpha = 1;
+  if (opts.draw) { x.translate(PAD, PAD); opts.draw(x, w, h); }
+  x.restore();
+  return { img, sh: shadowOf(img, opts.blur ?? 7), cx: PAD + w / 2, cy: PAD + h / 2, w, h };
+}
+// 贴一张纸片：x, y 是纸片中心；o.s 缩放、o.r 转角、o.lift 抬起（0 贴着，1 离纸很远）、o.a 透明度
+function drawCut(c, x, y, o = {}) {
+  const s = o.s ?? 1, r = o.r ?? 0, lift = o.lift ?? 0, a = o.a ?? 1, sy = o.sy ?? 1;
+  if (!c || a <= 0 || s <= 0) return;
+  g.save(); g.globalAlpha = a * (0.42 - 0.18 * lift);
+  g.translate(x + 5 + 20 * lift, y + 8 + 30 * lift); g.rotate(r); g.scale(s * (1 + 0.04 * lift), s * sy * (1 + 0.04 * lift));
+  g.drawImage(c.sh, -c.cx, -c.cy); g.restore();
+  g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(s, s * sy);
+  g.drawImage(c.img, -c.cx, -c.cy); g.restore();
+}
+
+// 皱纸背景 + 动态光影 + 小碎纸 + 藏蓝大五角星
+const BG_M = 48;
+let BG, SHADE = [], SCRAPS = [], STAR;
+function makeBG() {
+  const c = mk(W + BG_M * 2, H + BG_M * 2), x = c.getContext('2d'), rnd = mulberry32(2026);
+  x.fillStyle = C.paper; x.fillRect(0, 0, c.width, c.height); x.translate(BG_M, BG_M);
+  for (let k = 0; k < 85; k++) {
+    const cx = rnd() * W, cy = rnd() * H, r = 110 + rnd() * 280, n = 3 + Math.floor(rnd() * 3), a0 = rnd() * TAU;
+    x.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * TAU / n + (rnd() - 0.5) * 0.8, rr = r * (0.6 + rnd() * 0.5);
+      i ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    x.closePath();
+    x.fillStyle = rnd() < 0.5 ? `rgba(255,252,240,${0.055 + rnd() * 0.07})` : `rgba(110,90,60,${0.028 + rnd() * 0.045})`;
+    x.fill();
+  }
+  for (let k = 0; k < 40; k++) {
+    let px = rnd() * W, py = rnd() * H, a = rnd() * TAU; const pts = [[px, py]];
+    for (let i = 0; i < 3; i++) { a += (rnd() - 0.5) * 0.9; const L = 80 + rnd() * 240; px += Math.cos(a) * L; py += Math.sin(a) * L; pts.push([px, py]); }
+    for (const [col, off] of [['rgba(90,70,45,0.14)', 0], ['rgba(255,255,250,0.36)', 1.6]]) {
+      x.strokeStyle = col; x.lineWidth = 1.4; x.beginPath();
+      pts.forEach(([u, v], i) => (i ? x.lineTo(u + off, v + off) : x.moveTo(u + off, v + off))); x.stroke();
+    }
+  }
+  const vg = x.createRadialGradient(W / 2, H / 2, 360, W / 2, H / 2, 1280);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(70,50,30,0.18)');
+  x.fillStyle = vg; x.fillRect(-BG_M, -BG_M, c.width, c.height);
+  x.globalAlpha = 0.55; x.fillStyle = x.createPattern(GRAIN, 'repeat'); x.fillRect(-BG_M, -BG_M, c.width, c.height); x.globalAlpha = 1;
+  return c;
+}
+function makeShade(seed) {
+  const s = 0.5, c = mk((W + BG_M * 2) * s, (H + BG_M * 2) * s), x = c.getContext('2d'), rnd = mulberry32(seed);
+  x.scale(s, s); x.translate(BG_M, BG_M);
+  for (let k = 0; k < 44; k++) {
+    const cx = rnd() * W, cy = rnd() * H, r = 150 + rnd() * 280, n = 3 + Math.floor(rnd() * 3), a0 = rnd() * TAU;
+    x.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * TAU / n + (rnd() - 0.5) * 0.8, rr = r * (0.6 + rnd() * 0.5);
+      i ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    x.closePath();
+    x.fillStyle = rnd() < 0.55 ? `rgba(255,251,238,${0.08 + rnd() * 0.08})` : `rgba(100,78,50,${0.05 + rnd() * 0.05})`;
+    x.fill();
+  }
+  return c;
+}
+function drawShade(t) {
+  const a = 0.5 + 0.5 * Math.sin(TAU * t / 7 + 0.6);
+  for (const [img, al] of [[SHADE[0], a], [SHADE[1], 1 - a]]) {
+    g.globalAlpha = al; g.drawImage(img, -BG_M, -BG_M, W + BG_M * 2, H + BG_M * 2);
+  }
+  g.globalAlpha = 1;
+}
+function makeStar(R) {
+  const n = 5, pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? R * 0.42 : R;
+    pts.push([R + Math.cos(a) * r, R + Math.sin(a) * r]);
+  }
+  return paperCut(R * 2, R * 2, C.star, { pts, grain: 0.35, blur: 10 });
+}
+function makeScraps() {
+  const rnd = mulberry32(808);
+  const spec = [
+    ['star', C.orange, 24], ['strip', C.kraft2, 0], ['dot', C.white, 13], ['tri', C.blueL, 28],
+    ['star', C.navy, 20], ['strip', C.blueL2, 0], ['plus', C.ink, 15], ['dot', C.orange, 11],
+    ['tri', C.kraft, 30], ['strip', C.paperHi, 0], ['star', C.white, 18], ['dot', C.navy, 10],
+  ];
+  const homes = [
+    [130, 320], [950, 420], [880, 180], [150, 1180], [920, 1350], [110, 740],
+    [940, 920], [210, 1460], [860, 1490], [540, 210], [160, 520], [910, 680],
+  ];
+  SCRAPS = spec.map(([kind, col, R], i) => {
+    let cut;
+    if (kind === 'strip') cut = paperCut(66 + rnd() * 38, 15 + rnd() * 6, col, { seed: 820 + i, jag: 3 });
+    else {
+      const pts = [], n = kind === 'star' ? 10 : kind === 'tri' ? 3 : 14;
+      if (kind === 'plus') {
+        const a = R * 0.36, b = R;
+        [[-a,-b],[a,-b],[a,-a],[b,-a],[b,a],[a,a],[a,b],[-a,b],[-a,a],[-b,a],[-b,-a],[-a,-a]].forEach(([x,y]) => pts.push([x+R, y+R]));
+      } else {
+        for (let k = 0; k < n; k++) {
+          const a = -Math.PI / 2 + k * TAU / n, r = kind === 'star' && k % 2 ? R * 0.42 : R * (0.92 + rnd() * 0.12);
+          pts.push([R + Math.cos(a) * r, R + Math.sin(a) * r]);
+        }
+      }
+      cut = paperCut(R * 2, R * 2, col, { pts, seed: 820 + i, grain: 0.4, blur: 4 });
+    }
+    const [hx, hy] = homes[i];
+    return {
+      cut, x: hx, y: hy, ax: 28 + rnd() * 44, ay: 18 + rnd() * 28,
+      w1: 0.18 + rnd() * 0.2, w2: 0.2 + rnd() * 0.25, w3: 0.25 + rnd() * 0.3,
+      p1: rnd() * TAU, p2: rnd() * TAU, p3: rnd() * TAU, r0: rnd() * TAU,
+    };
+  });
+}
+function drawScraps(tq) {
+  for (const s of SCRAPS) {
+    const x = s.x + s.ax * Math.sin(s.w1 * tq + s.p1);
+    const y = Math.min(1530, s.y + s.ay * Math.sin(s.w2 * tq + s.p2));
+    drawCut(s.cut, x, y, { r: s.r0 + 0.48 * Math.sin(s.w3 * tq + s.p3), lift: 0.12 });
+  }
+}
+
+
+// 9:16 竖屏字幕纸条（居中安全区 y=1700，自动限宽不超 980px）
+const SUB_KEYS = [
+  ...(TL.highlights || []).map((h) => [h.text, ROLE_COL[h.role] || C.cd, C.paperHi]),
+  ...(TL.emphasis || []).map((w) => [w, C.orange]),
+].filter(([w]) => w).sort((a, b) => b[0].length - a[0].length);
+const SUB_F = fB(700, 48), SUB_Y = 1715;
+const SUBS = new Map();
+function makeSubs() {
+  TL.cues.forEach((c, k) => {
+    const s = c.text, segs = []; let j = 0, plain = '';
+    while (j < s.length) {
+      const m = SUB_KEYS.find(([w0]) => s.startsWith(w0, j));
+      if (m) { if (plain) { segs.push([plain]); plain = ''; } segs.push(m); j += m[0].length; }
+      else { plain += s[j]; j++; }
+    }
+    if (plain) segs.push([plain]);
+    const rawTot = segs.reduce((a, [w0]) => a + tw(w0, SUB_F), 0);
+    const scaleX = rawTot > 890 ? 890 / rawTot : 1;
+    const w = Math.min(960, rawTot * scaleX + 58), h = 88;
+    const cut = paperCut(w, h, C.white, {
+      seed: 300 + k, grain: 0.4,
+      draw: (x) => {
+        x.save();
+        x.translate(29, 0);
+        x.scale(scaleX, 1);
+        let xx = 0; const rnd = mulberry32(900 + k);
+        for (const [w0, bg] of segs) {
+          const ww = tw(w0, SUB_F);
+          if (bg) {
+            x.save(); x.translate(xx + ww / 2, h / 2 + 1); x.rotate((rnd() - 0.5) * 0.06);
+            x.fillStyle = bg; x.fillRect(-ww / 2 - 6, -32, ww + 12, 64); x.restore();
+          }
+          xx += ww;
+        }
+        xx = 0; x.font = SUB_F; x.textBaseline = 'middle'; x.textAlign = 'left';
+        for (const [w0, bg, fg] of segs) { x.fillStyle = fg || C.ink; x.fillText(w0, xx, h / 2 + 2); xx += tw(w0, SUB_F); }
+        x.restore();
+      },
+    });
+    SUBS.set(c.id, { cut, r: deg(k % 2 ? 0.6 : -0.6) });
+  });
+}
+function drawSubtitle(t) {
+  if (NOSUB) return;
+  const c = TL.cueAt(t); if (!c) return;
+  const sb = SUBS.get(c.id); if (!sb) return;
+  const p = P(t, c.show, 0.10), s = 1 + 0.05 * (1 - p);
+  drawCut(sb.cut, W / 2, SUB_Y, { s, r: sb.r, lift: 0.28 * (1 - p) });
+}
+
+// ---------- 一帧 ----------
+const BUILDERS = [];   // 各镜头需要的缓存，按顺序登记
+function render(t) {
+  动效.resetCtx(g);                    // v1.3：每帧开头把画布状态整套复位（见 SKILL.md 页面约定）
+  const tq = stepT(t), cam = camAt(t), sk = FX_DEFAULT ? fxShake(t) : { dx: 0, dy: 0 };
+  g.setTransform(cam.z, 0, 0, cam.z, W / 2 - cam.x * cam.z + sk.dx, H / 2 - cam.y * cam.z + sk.dy); g.globalAlpha = 1;
+  g.drawImage(BG, -BG_M, -BG_M);
+  if (FX_DEFAULT) drawShade(t);   // 默认动效（v1.3）：纸面光影慢慢变
+  drawStar(tq);
+  drawTitleCut(tq);
+  drawShots(tq);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  if (FX_DEFAULT) { fxCuts(t, tq); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; }   // 默认动效（v1.3）：镜头交界的转场纸，盖在画面上、字幕下
+  drawSubtitle(t);
+}
+
+
+// 每个镜头围绕竖屏中心慢推，末镜头留到声音结束。
+function camAt(t) {
+  let i = 0;
+  while (i + 1 < SHOT_SRC.length && t >= SHOT_SRC[i + 1].start) i++;
+  const shot = SHOT_SRC[i], last = i === SHOT_SRC.length - 1;
+  const p = P(t, shot.start + (last ? 0 : 0.15), Math.max(last ? 1 : 1.5, shot.end - shot.start));
+  return { x: W / 2, y: H / 2, z: 1 + (last ? 0.045 : 0.032) * inOutC(p) };
+}
+
+// ---------- 背景五角星：每个镜头换个位置（一跳一跳挪过去） ----------
+const STAR_SPOTS = [[880, 420, 0.85, 0.12], [190, 560, 0.78, -0.25], [890, 1080, 0.82, 0.3], [180, 1120, 0.8, 0.02]];
+const STAR_POS = SHOT_SRC.map((s, i) => [i === 0 ? 0 : s.start, ...STAR_SPOTS[i % STAR_SPOTS.length]]);
+function drawStar(tq) {
+  let s = STAR_POS[0].slice(1);
+  for (const [t0, ...v] of STAR_POS.slice(1)) { if (tq < t0) break; const q = outC(P(tq, t0, 0.4)); s = s.map((a, i) => lerp(a, v[i], q)); }
+  if (!FX_DEFAULT) { drawCut(STAR, s[0], s[1], { s: s[2], r: s[3] }); return; }
+  // 默认动效：星一直轻轻摇、上下浮一点；上面一层小碎纸慢慢挪
+  drawCut(STAR, s[0] + 4 * Math.sin(0.7 * tq), s[1] + 5 * Math.sin(1.1 * tq + 0.4), { s: s[2] * (1 + 0.012 * Math.sin(0.9 * tq)), r: s[3] + 0.03 * Math.sin(0.8 * tq + 1) });
+  drawScraps(tq);
+}
+
+// ---------- 镜头交界的默认转场（v1.3 默认动效，FX_DEFAULT）----------
+// 按 TL.shots 在每个交界自动轮换：纸片盖屏 → 撕走（骨架自己的撕走/拍上 + 定格硬切抖一下）→ 翻页 → 彩纸条横扫 → …
+// 前后镜头太短放不下大转场时改成「撕走」。想换某个切点的转场，改 FX_PLAN 里那一项的 k（'盖屏' / '撕走' / '翻页' / '横扫' / ''）
+// 转场纸覆盖竖屏内容区，字幕最后绘制。
+const FX_KINDS = ['盖屏', '撕走', '翻页', '横扫'];
+const FX_PLAN = SHOT_SRC.slice(1).map((s, i, arr) => {
+  const c = s.start, prev = i === 0 ? 0 : arr[i - 1].start, next = i + 1 < arr.length ? arr[i + 1].start : TL.duration, room = Math.min(c - prev, next - c);
+  let k = FX_KINDS[i % FX_KINDS.length];
+  if ((k === '盖屏' && room < 1.3) || (k === '横扫' && room < 1.1) || (k === '翻页' && room < 0.7)) k = '撕走';
+  // v1.3：上一个镜头最后一个关键词离切点不到 0.5 秒时，盖屏（切点前 0.45 秒就开始盖）会把刚出来的画面盖住，改成撕走
+  const lastMark = Math.max(-1, ...Object.values(TL.marks || {}).map((m) => m.start).filter((x) => x >= prev && x < c));
+  if (k === '盖屏' && c - lastMark < 0.5) k = '撕走';
+  return { c, k };
+});
+// 一、纸片掉落盖满再撕走：切点前 0.45 秒 9 张大剪纸 + 2 条斜字条一张张拍下来盖满，切点后一张张撕走（往上 / 往两边飞，不往下掉）
+const COVER_PRE = 0.45;
+let COVERS = [];
+function makeCovers() {
+  const rnd = mulberry32(950), cols = [C.kraft, C.paperHi, C.white, C.cream, C.orange, C.blueL2, C.kraft2, C.navy, C.white];
+  const XS = [190, 540, 890], YS = [280, 785, 1290], order = [4, 0, 8, 2, 6, 1, 7, 3, 5], tear = { 0: 0, 4: 1, 3: 2, 1: 3, 5: 4, 2: 5, 7: 6, 6: 7, 8: 8 }, RMAX = [6, 4.5, 1.6];
+  const rule = (x, w, h) => { x.fillStyle = 'rgba(80,66,52,0.16)'; for (let y = 40; y < h - 30; y += 34) x.fillRect(40, y, w - 80 - ((y * 7) % 5) * 40, 9); };   // 剪报一样的淡字行
+  COVERS = order.map((k, n) => {
+    const i = k % 3, j = Math.floor(k / 3), col = cols[k], light = col === C.white || col === C.paperHi;
+    const cut = paperCut(520 + Math.round(rnd() * 35), 635, col, { seed: 960 + k, jag: 7, grain: 0.55, draw: light ? rule : null });
+    return { cut, x: XS[i] + (rnd() - 0.5) * 40, y: YS[j] - (j === 2 ? 0 : 25) + (rnd() - 0.5) * 10, r: deg((rnd() - 0.5) * RMAX[j]), land: n * 0.022, tear: tear[k] * 0.035,
+      dir: i === 0 ? -1 : i === 2 ? 1 : (rnd() < 0.5 ? -1 : 1) };
+  });
+  [[C.orange, 760, 120, 390, 470, -5.5, 1], [C.paperHi, 720, 104, 690, 960, 4, -1]].forEach(([col, w, h, x, y, r, dir], m) =>
+    COVERS.push({ cut: paperCut(w, h, col, { seed: 975 + m, jag: 5, grain: 0.5 }), x, y, r: deg(r), land: 9 * 0.022 + m * 0.03, tear: -0.04 + m * 0.03, dir }));
+}
+function coverCut(tq, c) {
+  if (tq < c - COVER_PRE - LEAD || tq > c + 0.8) return;
+  for (const p of COVERS) {
+    const a = P(tq, c - COVER_PRE + p.land, 0.2); if (a <= 0) continue;
+    const q = P(tq, c + 0.06 + p.tear, 0.28); if (q >= 1) continue;
+    const fall = (1 - a) * (1 - a);   // 从上方拍下来：1.15 倍、投影离得远
+    drawCut(p.cut, p.x + p.dir * 1400 * inC(q), p.y - 1150 * fall - 160 * q - 900 * inC(q), { s: 1 + 0.15 * fall + 0.18 * q, r: p.r + p.dir * (0.25 * fall + 0.7 * q), lift: Math.max(fall, q) });
+  }
+}
+// 二、翻页：一张带颗粒的牛皮纸从右往左翻过去，切点时盖满（动效.pageTurn，0.5 秒）
+let PAGE_PAT = C.kraft;
+// 三、彩纸条横扫：三条长纸覆盖内容区，切点后从右侧扫出。
+const SWEEP = { L: 1850, in: 0.28, hold: 0.06, out: 0.32 };   // 一共 0.66 秒；切点前后约 0.15 秒整屏盖满
+let STRIPS = [];
+function makeStrips() {
+  const spec = [[C.orange, 580, 240, deg(-1.8), -0.03], [C.kraft, 560, 756, deg(1.1), 0], [C.navy, 575, 1295, 0, 0.03]];
+  STRIPS = spec.map(([col, h, y, r, dl], i) => {
+    const rnd = mulberry32(980 + i), L = SWEEP.L, pts = [], n = Math.round(L / 130);
+    for (let k = 0; k <= n; k++) pts.push([k / n * L, (rnd() - 0.5) * 6]);                                       // 上边
+    for (let k = 1; k <= 4; k++) pts.push([L - 30 * k + (rnd() - 0.5) * 22, k / 4 * h]);                          // 右端：斜着撕开的口
+    for (let k = n; k >= 0; k--) pts.push([k / n * (L - 120), h + (rnd() - 0.5) * 6]);                            // 下边
+    const draw = col === C.kraft ? (x, w, hh) => { x.strokeStyle = rgba(C.ink, 0.55); x.lineWidth = 5; x.setLineDash([22, 16]); x.beginPath(); x.moveTo(30, hh * 0.5); x.lineTo(w - 160, hh * 0.5); x.stroke(); x.setLineDash([]); } : null;
+    return { cut: paperCut(L, h, col, { pts, seed: 980 + i, grain: 0.5, blur: 9, draw }), y, r, dl };
+  });
+}
+function sweepLeft(t, c, dl) {   // 纸条左端的 x（屏幕坐标）；不在转场里返回 null
+  const a = c - SWEEP.hold / 2 - SWEEP.in + dl, b = c + SWEEP.hold / 2 + dl;
+  if (t < a) return null;
+  if (t < a + SWEEP.in) return lerp(-SWEEP.L - 80, -380, outC(P(t, a, SWEEP.in)));
+  if (t < b) return lerp(-380, -320, P(t, a + SWEEP.in, SWEEP.hold));
+  const q = P(t, b, SWEEP.out); if (q >= 1) return null;
+  return lerp(-320, W + 140, inC(q));
+}
+function stripSweep(t, c) {
+  for (const s of STRIPS) { const xl = sweepLeft(t, c, s.dl); if (xl !== null) drawCut(s.cut, xl + SWEEP.L / 2, s.y, { r: s.r, lift: 0.25 }); }
+}
+// 震屏：「撕走」的切点（定格硬切）抖一下，0.22 秒衰减
+function fxShake(t) {
+  let dx = 0, dy = 0;
+  for (const { c, k } of FX_PLAN) if (k === '撕走' && window.动效) { const s = 动效.shake(t, c, { amp: 8, d: 0.22 }); dx += s.dx; dy += s.dy; }
+  return { dx, dy };
+}
+function fxCuts(t, tq) {
+  for (const { c, k } of FX_PLAN) {
+    if (k === '盖屏') coverCut(tq, c);
+    else if (k === '翻页' && window.动效) 动效.pageTurn(g, t, [c], { paper: PAGE_PAT, d: 0.5 });
+    else if (k === '横扫') stripSweep(t, c);
+  }
+}
+if (FX_DEFAULT) BUILDERS.push(() => {   // 转场纸只在开场生成一次
+  if (FX_PLAN.some((p) => p.k === '盖屏')) makeCovers();
+  if (FX_PLAN.some((p) => p.k === '横扫')) makeStrips();
+});
+
+// ---------- 通用场景：标题纸、镜头表头和关键词剪贴 ----------
+const KW_PAPERS = [C.kraft, C.white, C.blueL, C.grey, C.paperHi, C.kraft2];
+let TITLE, SHOTS = [];
+
+function fittedText(label, size, width) {
+  const font = fH(size);
+  return { font, scale: Math.min(1, width / Math.max(1, tw(label, font))) };
+}
+
+BUILDERS.push(() => {
+  if (TL.title) {
+    const fit = fittedText(TL.title, 58, 830);
+    TITLE = paperCut(Math.min(830, tw(TL.title, fit.font)) + 62, 105, C.orange, {
+      seed: 7,
+      draw: (x, w, h) => textX(x, TL.title, w / 2, h / 2 + 4, fit.font, C.ink, fit.scale),
+    });
+  }
+  SHOTS = SHOT_SRC.map((shot, i) => {
+    const next = SHOT_SRC[i + 1], start = i ? shot.start : 0;
+    const end = next ? next.start : TL.duration;
+    const no = 'NO.' + String(i + 1).padStart(2, '0'), title = shot.title || `镜头 ${i + 1}`;
+    const fit = fittedText(title, 48, 674);
+    const head = paperCut(880, 96, C.navy, {
+      seed: 170 + i,
+      draw: (x, w, h) => {
+        textX(x, title, 36, h / 2 + 2, fit.font, C.paperHi, fit.scale, 'left');
+        text(x, no, w - 34, h / 2 + 3, fC(40), rgba(C.paperHi, 0.75), 'right');
+      },
+    });
+    const words = [...new Set(shot.keywords || [])], pages = [];
+    const span = Math.max(0.001, end - start), pageLength = span / Math.max(1, Math.ceil(words.length / 6));
+    const rnd = mulberry32(400 + i);
+    words.forEach((word, j) => {
+      const page = Math.floor(j / 6), row = j % 6;
+      const fit = fittedText(word, 58, 735), role = roleOf(word);
+      const color = role ? ROLE_COL[role] : KW_PAPERS[j % KW_PAPERS.length];
+      const cut = paperCut(Math.max(270, Math.min(735, tw(word, fit.font)) + 74), 116, color, {
+        seed: 500 + i * 20 + j, jag: 3,
+        draw: (x, w, h) => textX(x, word, w / 2, h / 2 + 4, fit.font, role ? C.paperHi : C.ink, fit.scale),
+      });
+      const pageStart = start + page * pageLength;
+      const lo = pageStart + Math.min(0.28, pageLength * 0.14);
+      const hi = pageStart + pageLength * 0.82;
+      const at = clamp(MS(word, lo + row * Math.min(0.25, pageLength * 0.11)), lo, hi);
+      if (!pages[page]) pages[page] = [];
+      pages[page].push({ cut, at, x: W / 2 + (row % 2 ? 46 : -46), y: 620 + row * 150,
+        r: deg((rnd() - 0.5) * 6) });
+    });
+    return { i, start, end, next, head, pages, pageLength };
+  });
+});
+
+function drawTitleCut(tq) {
+  if (!TITLE) return;
+  const a = slap(tq, 0.08);
+  if (!a) return;
+  const sw = SW(tq, 0.3);
+  drawCut(TITLE, W / 2, 205 + sw.dy, { s: a.s, r: deg(-2.5) + a.r + sw.r, lift: a.lift });
+}
+
+function drawShots(tq) {
+  for (const shot of SHOTS) {
+    if (tq < shot.start - LEAD) break;
+    const out = shot.next ? peel(tq, shot.end, 0.28) : 0;
+    if (out >= 1) continue;
+    const fly = (x, y, row) => [x + (row % 2 ? -1 : 1) * 780 * inC(out), y - 360 * out];
+    const head = slap(tq, shot.start + Math.min(0.12, (shot.end - shot.start) * 0.14), 0.2, 0.18);
+    if (head) {
+      const [x, y] = fly(W / 2, 385, 0), sw = SW(tq, shot.i * 1.3, 0.6);
+      drawCut(shot.head, x, y + sw.dy, { s: head.s, r: deg(-1.5) + head.r + sw.r, lift: Math.max(head.lift, out) });
+    }
+    const page = Math.min(shot.pages.length - 1, Math.floor(Math.max(0, tq - shot.start) / shot.pageLength));
+    (shot.pages[page] || []).forEach((item, row) => {
+      const a = slap(tq, item.at, 0.2, 0.22);
+      if (!a) return;
+      const [x, y] = fly(item.x, item.y, row + 1), sw = SW(tq, shot.i * 1.3 + row * 0.9);
+      drawCut(item.cut, x, y + sw.dy, { s: a.s, r: item.r + a.r + sw.r, lift: Math.max(a.lift, out) });
+    });
+  }
+}
+
+// ---------- 开场准备：等字体、生成所有缓存 ----------
+window.DURATION = TL.duration;
+window.ready = false;
+(async () => {
+  try { await Promise.all([fH(58), fB(700, 48), fS(48), fC(40)].map((f) => document.fonts.load(f, '字幕Ag01'))); } catch (e) {}
+  GRAIN = grainCanvas(256, 40, 77);
+  GRAIN_P = (x) => x.createPattern(GRAIN, 'repeat');
+  BG = makeBG();
+  STAR = makeStar(440);
+  if (FX_DEFAULT) {   // 默认动效：光影两层、小碎纸、翻页用的牛皮纸
+    SHADE = [makeShade(31), makeShade(57)];
+    makeScraps();
+    const pg = mk(512, 512), px = pg.getContext('2d'); px.fillStyle = C.kraft; px.fillRect(0, 0, 512, 512); px.globalAlpha = 0.6; px.fillStyle = GRAIN_P(px); px.fillRect(0, 0, 512, 512); PAGE_PAT = g.createPattern(pg, 'repeat');
+  }
+  makeSubs();
+  for (const b of BUILDERS) b();
+  window.seek = (t) => render(t);
+  render(0);
+  window.ready = true;
+})();
+</script>
+</body>
+</html>

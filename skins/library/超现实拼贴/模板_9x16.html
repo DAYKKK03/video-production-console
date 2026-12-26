@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>超现实拼贴 · 9:16 母版</title>
+<!--
+基于 dashi-animationstyle 超现实拼贴 v1.3 的 Canvas 部件，按 1080×1920 重新布局。
+MIT License
+
+Copyright (c) 2026 Dashi AI Lab（《大师的AI小灶》）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #e9e5d9; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #stage canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script src="timeline.js"></script>
+<script src="动效部件.js"></script>
+<script>
+'use strict';
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const TL = window.TL;
+const NOSUB = new URLSearchParams(location.search).get('nosub') === '1';
+
+// ---------- 字体（每种都写了 macOS 自带的替代） ----------
+// 大标题、字幕、骨牌、纸条例句：特粗衬线。英文落在 Hoefler Text Black（macOS 自带）；中文落在思源宋体 Heavy（用户装的，开源），
+// 没有思源宋体的 Mac 落到宋体-简 Black（macOS 自带）。
+const F_HEAD = '"Hoefler Text", "Source Han Serif SC", "Songti SC", serif';
+const F_SLIP = '"Source Han Serif SC", "Songti SC", serif';                     // 数据纸条：思源宋体 Bold → 宋体-简 Bold
+const F_LABEL = '"Montserrat", "Avenir Next", "PingFang SC", sans-serif';       // 宽字距小标签：Montserrat（用户装的）→ Avenir Next；中文苹方
+const F_HAND = '"HanziPen SC", "Hannotate SC", cursive';                       // 手写批注：翩翩体-简（自带）→ 手札体-简（自带）
+const F_UI = '"PingFang SC", sans-serif';                                      // 聊天卡片界面字：苹方（自带）
+const fHead = (s) => `900 ${s}px ${F_HEAD}`;
+const fSlip = (s) => `700 ${s}px ${F_SLIP}`;
+const fLabel = (s, w = 500) => `${w} ${s}px ${F_LABEL}`;
+const fHand = (s) => `700 ${s}px ${F_HAND}`;
+const fUI = (s, w = 500) => `${w} ${s}px ${F_UI}`;
+
+// ---------- 配色（取自参考图） ----------
+const C = {
+  paper: '#e9e5d9', card: '#f6f3ea', slip: '#f4f0e5', strip: '#f8f5ec', sub: '#f7f3e9',
+  ink: '#0b1615', ink2: '#1e2523', grey: '#4f5550', mute: '#8c8c82', head: '#1f2624',
+  orange: '#f75e18', brush: '#ef7e40', peachA: '#f2784a', peachB: '#f9cdae',
+  mustard: '#f2ab11', teal: '#43a9ad', path: '#d6ccb8',
+  red: '#a02503', blue: '#3aa6c0',          // 成都 = 参考图红骨牌、旅行 = 参考图蓝骨牌（全片固定）
+};
+const OTHER = [
+  { c: '#f0a91c', ink: '#1d2321', pip: '#fbf6e9' },   // 芥末黄
+  { c: '#7d9a58', ink: '#ffffff', pip: '#f4f1e6' },   // 橄榄绿
+  { c: '#e3901e', ink: '#1d2321', pip: '#fbf6e9' },   // 橙
+  { c: '#2b2e2a', ink: '#f3eee2', pip: '#f3eee2' },   // 炭黑（石头色）
+  { c: '#efe9da', ink: '#1d2321', pip: '#1d2321' },   // 象牙白
+  { c: '#2f6b48', ink: '#ffffff', pip: '#f4f1e6' },   // 墨绿
+];
+const PIPS = [2, 4, 1, 3, 5, 2, 3, 6];
+// ---------- 小工具 ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const outC = (p) => 1 - Math.pow(1 - p, 3);
+const inOutC = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const outBack = (p, k = 1.70158) => { const c3 = k + 1; return 1 + c3 * Math.pow(p - 1, 3) + k * Math.pow(p - 1, 2); };
+const qb = (a, c, b, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;   // 二次贝塞尔
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(a, b, p) { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * p)).join(',')})`; }
+function rgba(h, a) { const [r, gg, b] = hex(h); return `rgba(${r},${gg},${b},${a})`; }
+function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+const cv = document.getElementById('c');
+const MAIN = cv.getContext('2d');
+let g = MAIN;                         // 撕海报时会临时换成离屏画布（把要撕走的那半张画进去），画完换回来
+const wCache = new Map();
+function tw(s, f) { const k = f + '|' + s; let v = wCache.get(k); if (v === undefined) { g.save(); g.font = f; g.letterSpacing = '0px'; v = g.measureText(s).width; g.restore(); wCache.set(k, v); } return v; }
+function text(s, x, y, f, col, align = 'center', base = 'middle') { g.font = f; g.fillStyle = col; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); }
+// 宽字距小字（左对齐）
+function spaced(s, x, y, f, col, sp) { g.save(); g.font = f; g.letterSpacing = sp + 'px'; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x, y); g.restore(); }
+function poly(pts, dx = 0, dy = 0) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); g.closePath(); }
+// 撕边纸片的轮廓：上下边轻微起伏，左右两端锯齿（ends 为 0 的一端是直边）
+function tornRect(w, h, seed, o = {}) {
+  const r = mulberry32(seed), e = o.edge ?? 1.2, el = o.endL ?? 7, er = o.endR ?? 7, pts = [];
+  const nx = Math.max(3, Math.round(w / 60)), ny = Math.max(3, Math.round(h / 9));
+  for (let i = 0; i <= nx; i++) pts.push([-w / 2 + w * i / nx, -h / 2 + (r() - 0.5) * 2 * e]);
+  for (let i = 1; i < ny; i++) pts.push([w / 2 + (r() - 0.5) * 2 * er, -h / 2 + h * i / ny]);
+  for (let i = nx; i >= 0; i--) pts.push([-w / 2 + w * i / nx, h / 2 + (r() - 0.5) * 2 * e]);
+  for (let i = ny - 1; i >= 1; i--) pts.push([-w / 2 + (r() - 0.5) * 2 * el, -h / 2 + h * i / ny]);
+  return pts;
+}
+
+// ---------- 质感：全部只生成一次，缓存到离屏 canvas ----------
+// 细颗粒（黑白随机点，透明度很低），给纸、卡片、骨牌叠一层
+const GRAIN = (() => { const n = 256, c = mk(n, n), x = c.getContext('2d'), id = x.createImageData(n, n), d = id.data, r = mulberry32(11);
+  for (let by = 0; by < n; by += 3) for (let bx = 0; bx < n; bx += 3) { const v = r() < 0.5 ? 0 : 255, al = Math.floor(r() * r() * 0.38 * 255);   // 3×3 一块：颗粒感还在，逐帧截图压缩快得多
+    for (let y = by; y < Math.min(n, by + 3); y++) for (let x2 = bx; x2 < Math.min(n, bx + 3); x2++) { const i = y * n + x2; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = al; } }
+  x.putImageData(id, 0, 0); return c; })();
+const grainPat = g.createPattern(GRAIN, 'repeat');
+// 纸底：米灰 + 两层斑驳 + 颗粒 + 纤维 + 很轻的暗角
+const PAPER = (() => {
+  const c = mk(W, H), x = c.getContext('2d'), id = x.createImageData(W, H), d = id.data, r = mulberry32(5);
+  const grid = (S) => { const gx = Math.ceil(W / S) + 2, gy = Math.ceil(H / S) + 2, a = new Float32Array(gx * gy); for (let i = 0; i < a.length; i++) a[i] = r() - 0.5; return { a, gx, S }; };
+  const smp = ({ a, gx, S }, px, py) => { const fx = px / S, fy = py / S, ix = fx | 0, iy = fy | 0, ux = fx - ix, uy = fy - iy, sx = ux * ux * (3 - 2 * ux), sy = uy * uy * (3 - 2 * uy);
+    const p = a[iy * gx + ix], q = a[iy * gx + ix + 1], s = a[(iy + 1) * gx + ix], u = a[(iy + 1) * gx + ix + 1]; return p + (q - p) * sx + (s - p) * sy + (p - q - s + u) * sx * sy; };
+  const G1 = grid(90), G2 = grid(22);   // 不加逐像素噪点：H.264 下看不出来，还会让逐帧 PNG 截图变大变慢
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+    const i = (y * W + xx) * 4, vx = xx / W - 0.5, vy = y / H - 0.5;
+    const m = smp(G1, xx, y) * 10 + smp(G2, xx, y) * 4 - 16 * (vx * vx * 0.7 + vy * vy * 0.5);
+    d[i] = 233 + m; d[i + 1] = 229 + m; d[i + 2] = 217 + m * 0.9; d[i + 3] = 255;
+  }
+  x.putImageData(id, 0, 0);
+  x.lineCap = 'round';
+  for (let k = 0; k < 1100; k++) { const px = r() * W, py = r() * H, a = r() * TAU, L = 4 + r() * 16;
+    x.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(120,105,80,0.07)'; x.lineWidth = 0.6 + r();
+    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * L / 2 + (r() - 0.5) * 4, py + Math.sin(a) * L / 2 + (r() - 0.5) * 4, px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke(); }
+  return c;
+})();
+// 拼贴纸片：芥末黄太阳（圆）、青色长条（矩形）。2 倍分辨率，边缘稍不规则，带水彩斑驳和颗粒
+function makePiece(kind, w, h, base, light, dark, seed) {
+  const s = 2, pad = 8, c = mk((w + pad * 2) * s, (h + pad * 2) * s), x = c.getContext('2d'), r = mulberry32(seed);
+  x.scale(s, s); x.translate(pad + w / 2, pad + h / 2);
+  x.beginPath();
+  if (kind === 'circle') { const R = w / 2; for (let i = 0; i <= 200; i++) { const a = i / 200 * TAU, rr = R + Math.sin(a * 6 + seed) * 0.9 + (r() - 0.5) * 1.4; i ? x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } }
+  else tornRect(w, h, seed, { edge: 1.3, endL: 1.3, endR: 1.3 }).forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py)));
+  x.closePath(); x.save(); x.clip();
+  const gr = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); gr.addColorStop(0, light); gr.addColorStop(0.5, base); gr.addColorStop(1, dark);
+  x.fillStyle = gr; x.fillRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
+  for (let k = 0; k < 90; k++) { const bx = (r() - 0.5) * w, by = (r() - 0.5) * h, br = 8 + r() * Math.min(w, h) * 0.3, l = r() < 0.5;
+    const bg = x.createRadialGradient(bx, by, 0, bx, by, br); bg.addColorStop(0, rgba(l ? light : dark, 0.22)); bg.addColorStop(1, rgba(l ? light : dark, 0)); x.fillStyle = bg; x.fillRect(bx - br, by - br, br * 2, br * 2); }
+  x.globalAlpha = 0.7; x.fillStyle = x.createPattern(GRAIN, 'repeat'); x.fillRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
+  x.restore();
+  return { c, w, h, pad };
+}
+const SUN = makePiece('circle', 500, 500, '#f2ab11', '#f8c445', '#e39608', 21);
+const TEAL = makePiece('rect', 230, 470, '#43a9ad', '#55b8bb', '#2f9196', 22);
+// 撕边方格纸：米白底、蓝绿格线、铅笔乱涂
+const GRAPH = (() => {
+  const w = 440, h = 240, s = 2, pad = 10, c = mk((w + pad * 2) * s, (h + pad * 2) * s), x = c.getContext('2d'), r = mulberry32(23);
+  x.scale(s, s); x.translate(pad + w / 2, pad + h / 2);
+  const pts = tornRect(w, h, 24, { edge: 3, endL: 6, endR: 9 });
+  x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath();
+  x.fillStyle = '#ece8dc'; x.fill(); x.save(); x.clip();
+  x.strokeStyle = 'rgba(58,160,182,0.5)'; x.lineWidth = 1.1;
+  for (let gx = -w / 2 + 6; gx < w / 2; gx += 21) { x.beginPath(); x.moveTo(gx, -h / 2); x.lineTo(gx + 2, h / 2); x.stroke(); }
+  for (let gy = -h / 2 + 8; gy < h / 2; gy += 21) { x.beginPath(); x.moveTo(-w / 2, gy); x.lineTo(w / 2, gy + 1.5); x.stroke(); }
+  x.strokeStyle = 'rgba(62,78,84,0.75)'; x.lineWidth = 1.5; x.lineCap = 'round'; x.beginPath();
+  for (let i = 0; i <= 260; i++) { const u = i / 260, a = u * TAU * 5.2, R = 46 + 14 * Math.sin(u * 9);
+    const px = -40 + u * 120 + Math.cos(a) * R * 1.25 + (r() - 0.5) * 2, py = 6 + Math.sin(a) * R * 0.42 - u * 20 + (r() - 0.5) * 2; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.stroke();
+  x.globalAlpha = 0.6; x.fillStyle = x.createPattern(GRAIN, 'repeat'); x.fillRect(-w / 2, -h / 2, w, h);
+  x.restore();
+  return { c, w, h, pad, pts };
+})();
+// 橙色干笔刷：中间实、两头细、带浅色和深色的丝、后半段有飞白
+function makeBrush(seed) {
+  const w = 1000, h = 70, c = mk(w, h), x = c.getContext('2d'), r = mulberry32(seed), top = [], bot = [];
+  for (let i = 0; i <= 60; i++) { const u = i / 60, taper = Math.min(1, u / 0.05, (1 - u) / 0.12), th = 34 * (0.3 + 0.7 * Math.pow(taper, 0.6));
+    const cy = h / 2 + Math.sin(u * 5 + seed) * 3 + (u - 0.5) * 5; top.push([u * w, cy - th / 2 + (r() - 0.5) * 2.5]); bot.push([u * w, cy + th / 2 + (r() - 0.5) * 2.5]); }
+  x.fillStyle = 'rgba(239,126,64,0.92)'; x.beginPath(); top.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); bot.reverse().forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); x.fill();
+  x.lineCap = 'round';
+  for (let k = 0; k < 130; k++) { const y0 = h / 2 + (r() - 0.5) * 30, x0 = r() * w * 0.15, x1 = w - r() * w * 0.2;
+    x.strokeStyle = r() < 0.55 ? `rgba(247,165,110,${0.2 + r() * 0.35})` : `rgba(222,96,40,${0.15 + r() * 0.3})`; x.lineWidth = 0.6 + r() * 2.2;
+    x.beginPath(); x.moveTo(x0, y0); x.bezierCurveTo(x0 + (x1 - x0) * 0.3, y0 + (r() - 0.5) * 4, x0 + (x1 - x0) * 0.7, y0 + (r() - 0.5) * 4, x1, y0 + (r() - 0.5) * 5); x.stroke(); }
+  x.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 45; k++) { const y0 = h / 2 + (r() - 0.5) * 28, x0 = w * (0.5 + r() * 0.5), L = 40 + r() * 220;
+    x.strokeStyle = `rgba(0,0,0,${0.3 + r() * 0.5})`; x.lineWidth = 0.6 + r() * 1.6; x.beginPath(); x.moveTo(x0, y0); x.lineTo(Math.min(w, x0 + L), y0 + (r() - 0.5) * 3); x.stroke(); }
+  return c;
+}
+const BRUSH = [makeBrush(3), makeBrush(8), makeBrush(13)];
+// 石头人头（AI）：侧脸朝右、头顶切开。世界坐标；切口中心 (400,360)
+const HEAD = { ox: 400, oy: 360, rx: 260, ry: 78, rxo: 276, ryo: 88 };
+function headPath(c) {
+  const { ox, oy, rxo, ryo } = HEAD;
+  c.beginPath(); c.moveTo(ox - rxo, oy);
+  c.ellipse(ox, oy, rxo, ryo, 0, Math.PI, 2 * Math.PI);            // 切口外沿（上半圈）
+  c.bezierCurveTo(688, 392, 698, 440, 696, 478);                   // 额头
+  c.bezierCurveTo(700, 492, 708, 500, 706, 512);                   // 眉骨
+  c.bezierCurveTo(703, 526, 698, 538, 700, 548);                   // 眼窝
+  c.bezierCurveTo(712, 575, 738, 606, 744, 628);                   // 鼻梁 → 鼻尖
+  c.bezierCurveTo(748, 640, 728, 652, 714, 652);                   // 鼻底
+  c.bezierCurveTo(708, 656, 708, 664, 710, 672);                   // 人中
+  c.bezierCurveTo(714, 676, 722, 682, 720, 688);                   // 上唇
+  c.bezierCurveTo(716, 694, 706, 697, 702, 700);                   // 嘴
+  c.bezierCurveTo(710, 704, 716, 710, 714, 718);                   // 下唇
+  c.bezierCurveTo(710, 728, 700, 732, 700, 740);
+  c.bezierCurveTo(704, 748, 716, 760, 712, 772);                   // 下巴
+  c.bezierCurveTo(704, 790, 678, 800, 650, 800);
+  c.bezierCurveTo(622, 800, 600, 804, 590, 812);                   // 下颌 → 喉
+  c.bezierCurveTo(578, 840, 570, 880, 568, 900);                   // 脖子前面
+  c.lineTo(300, 900);                                              // 平切的底
+  c.bezierCurveTo(296, 860, 286, 812, 282, 780);                   // 脖子后面
+  c.bezierCurveTo(230, 740, 182, 700, 160, 640);                   // 后颈
+  c.bezierCurveTo(128, 560, 112, 430, ox - rxo, oy);               // 后脑
+  c.closePath();
+}
+const HB = { x0: 96, y0: 266, x1: 762, y1: 904, s: 2.4 };   // 石雕素材局部坐标，以及缓存采样倍率
+const HEADTEX = (() => {
+  const c = mk((HB.x1 - HB.x0) * HB.s, (HB.y1 - HB.y0) * HB.s), x = c.getContext('2d'), r = mulberry32(31);
+  x.setTransform(HB.s, 0, 0, HB.s, -HB.x0 * HB.s, -HB.y0 * HB.s);
+  headPath(x); x.save(); x.clip();
+  const gr = x.createRadialGradient(650, 600, 10, 600, 610, 540);
+  gr.addColorStop(0, '#5f6158'); gr.addColorStop(0.3, '#3a3c35'); gr.addColorStop(0.7, '#1f221e'); gr.addColorStop(1, '#101311');
+  x.fillStyle = gr; x.fillRect(HB.x0, HB.y0, HB.x1 - HB.x0, HB.y1 - HB.y0);
+  for (let k = 0; k < 140; k++) { const bx = lerp(HB.x0, HB.x1, r()), by = lerp(HB.y0, HB.y1, r()), br = 8 + r() * 60, l = r() < 0.5;
+    const bg = x.createRadialGradient(bx, by, 0, bx, by, br); bg.addColorStop(0, l ? 'rgba(150,150,138,0.10)' : 'rgba(0,0,0,0.16)'); bg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = bg; x.fillRect(bx - br, by - br, br * 2, br * 2); }
+  for (let k = 0; k < 5200; k++) { const px = lerp(HB.x0, HB.x1, r()), py = lerp(HB.y0, HB.y1, r());
+    x.fillStyle = r() < 0.55 ? `rgba(205,203,190,${0.05 + r() * 0.16})` : `rgba(0,0,0,${0.1 + r() * 0.25})`; x.beginPath(); x.arc(px, py, 0.25 + r() * 0.8, 0, TAU); x.fill(); }
+  x.lineWidth = 7; x.strokeStyle = 'rgba(200,198,184,0.16)'; headPath(x); x.stroke();          // 脸侧受光的浅边
+  x.lineWidth = 2.2; x.strokeStyle = 'rgba(225,222,208,0.22)'; headPath(x); x.stroke();
+  const sg = x.createLinearGradient(0, 760, 0, 900); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.3, 'rgba(0,0,0,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0.15)');
+  x.fillStyle = sg; x.fillRect(HB.x0, 760, HB.x1 - HB.x0, 140);                                 // 下巴下面背光
+  const bg2 = x.createLinearGradient(110, 0, 430, 0); bg2.addColorStop(0, 'rgba(0,0,0,0.38)'); bg2.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = bg2; x.fillRect(HB.x0, HB.y0, 340, HB.y1 - HB.y0);                              // 后脑更暗
+  x.restore();
+  const { ox, oy, rx, ry, rxo, ryo } = HEAD;                                                    // 切口一圈石头边
+  x.beginPath(); x.ellipse(ox, oy, rxo, ryo, 0, 0, TAU); x.moveTo(ox + rx, oy); x.ellipse(ox, oy, rx, ry, 0, 0, TAU, true);
+  const rg = x.createLinearGradient(0, oy - ryo, 0, oy + ryo); rg.addColorStop(0, '#77796f'); rg.addColorStop(0.45, '#a3a397'); rg.addColorStop(1, '#d6d1c2');
+  x.fillStyle = rg; x.fill();
+  x.save(); x.clip();
+  for (let k = 0; k < 1200; k++) { const a = r() * TAU, rr = lerp(0.94, 1.03, r()); x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(40,40,36,0.22)'; x.beginPath(); x.arc(ox + Math.cos(a) * rxo * rr, oy + Math.sin(a) * ryo * rr, 0.3 + r() * 0.7, 0, TAU); x.fill(); }
+  x.restore();
+  x.lineWidth = 1.4; x.strokeStyle = 'rgba(20,22,20,0.6)'; x.beginPath(); x.ellipse(ox, oy, rx, ry, 0, 0, TAU); x.stroke();
+  x.lineWidth = 1.2; x.strokeStyle = 'rgba(240,236,224,0.55)'; x.beginPath(); x.ellipse(ox, oy, rxo - 0.6, ryo - 0.6, 0, Math.PI, TAU); x.stroke();
+  return c;
+})();
+// ---------- v1.3 背景层的缓存（都只生成一次） ----------
+// 纸面光影：1/8 分辨率的暖光、冷影斑驳，放大后很淡地盖在纸上，慢慢漂（像窗外的光在海报上移）
+const LIGHT = (() => { const w = 154, h = 262, c = mk(w, h), x = c.getContext('2d'), r = mulberry32(61);
+  for (let k = 0; k < 16; k++) { const bx = r() * w, by = r() * h, br = 22 + r() * 46, warm = k % 2 === 0;
+    const gr = x.createRadialGradient(bx, by, 0, bx, by, br);
+    gr.addColorStop(0, warm ? 'rgba(255,248,226,0.55)' : 'rgba(112,94,64,0.30)'); gr.addColorStop(1, warm ? 'rgba(255,248,226,0)' : 'rgba(112,94,64,0)');
+    x.fillStyle = gr; x.fillRect(bx - br, by - br, br * 2, br * 2); }
+  return c; })();
+// 远处浮着的小纸屑：撕边小纸片（米白、芥末黄、桃橙、炭黑；不用青绿，免得像强调色 B）
+const SCRAP_COLS = ['#f6f3ea', '#f2ab11', '#f2784a', '#efe9da', '#2b2e2a', '#f9cdae'];
+const SCRAPS = (() => { const r = mulberry32(83), out = [];
+  for (let k = 0; k < 12; k++) { const w = 14 + r() * 26, h = w * (0.45 + r() * 0.5), s = 2, c = mk(w * s + 8, h * s + 8), x = c.getContext('2d');
+    x.translate(c.width / 2, c.height / 2); x.scale(s, s);
+    const pts = tornRect(w, h, 300 + k, { edge: 1, endL: 2, endR: 2 });
+    x.fillStyle = SCRAP_COLS[k % SCRAP_COLS.length]; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill();
+    x.save(); x.clip(); x.globalAlpha = 0.6; x.fillStyle = x.createPattern(GRAIN, 'repeat'); x.fillRect(-w, -h, w * 2, h * 2); x.restore();
+    out.push({ c, w: c.width / s, h: c.height / s, spin: (r() - 0.5) * 0.8, ph: r() * TAU, a: 0.35 + r() * 0.25 }); }
+  return out; })();
+// 纸条斜扫用的 4 条长纸条：撕边、带斑驳和颗粒；颜色取这套的米白、芥末黄、桃橙、炭黑
+const SWEEP = [['#f4f0e5', '#fbf8ef', '#e3ddcc'], ['#f2ab11', '#f8c445', '#e39608'], ['#f2784a', '#f9a07a', '#e0602e'], ['#22282a', '#363c3c', '#151918']].map(([base, light, dark], k) => {
+  const w = 2180, h = 450, c = mk(w, h + 24), x = c.getContext('2d'), r = mulberry32(140 + k);
+  x.translate(w / 2, (h + 24) / 2);
+  const pts = tornRect(w, h, 150 + k, { edge: 7, endL: 3, endR: 3 });
+  x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.save(); x.clip();
+  const gr = x.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, light); gr.addColorStop(0.55, base); gr.addColorStop(1, dark);
+  x.fillStyle = gr; x.fillRect(-w / 2, -h / 2 - 12, w, h + 24);
+  for (let i = 0; i < 70; i++) { const bx = (r() - 0.5) * w, by = (r() - 0.5) * h, br = 30 + r() * 120, l = r() < 0.5;
+    const bg = x.createRadialGradient(bx, by, 0, bx, by, br); bg.addColorStop(0, rgba(l ? light : dark, 0.25)); bg.addColorStop(1, rgba(l ? light : dark, 0)); x.fillStyle = bg; x.fillRect(bx - br, by - br, br * 2, br * 2); }
+  x.globalAlpha = 0.55; x.fillStyle = x.createPattern(GRAIN, 'repeat'); x.fillRect(-w / 2, -h / 2 - 12, w, h + 24);
+  x.restore();
+  x.strokeStyle = k === 3 ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.55)'; x.lineWidth = 3;   // 撕口露出的浅色纸芯
+  x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke();
+  return { c, w, h: h + 24, pts };
+});
+// 转场离屏画布：重绘上一镜最后一帧，再沿撕边或开口显露下一镜。
+const LAYER = mk(W, H), LG = LAYER.getContext('2d');
+
+// ---------- 通用部件 ----------
+// 干笔刷：从左往右刷出来，p 是进度
+function brush(x, y, w, h, p, k = 0, a = 1) {
+  if (p <= 0 || a <= 0) return; const B = BRUSH[k % BRUSH.length];
+  g.save(); g.globalAlpha *= a; g.drawImage(B, 0, 0, B.width * p, B.height, x, y - h / 2, w * p, h); g.restore();
+}
+// 特粗衬线标题（左对齐、竖直居中）；acc = [起, 止)：这几个字填桃橙渐变（参考图的「O」）
+function headline(str, x, y, size, acc, col = C.ink) {
+  const f = fHead(size); g.font = f; g.textAlign = 'left'; g.textBaseline = 'middle';
+  if (!acc) { g.fillStyle = col; g.fillText(str, x, y); return; }
+  const [a, b] = acc, w1 = tw(str.slice(0, a), f), w2 = tw(str.slice(a, b), f);
+  g.fillStyle = col; g.fillText(str.slice(0, a), x, y); g.fillText(str.slice(b), x + w1 + w2, y);
+  const gr = g.createLinearGradient(0, y - size * 0.42, 0, y + size * 0.36); gr.addColorStop(0, C.peachA); gr.addColorStop(1, C.peachB);
+  g.fillStyle = gr; g.fillText(str.slice(a, b), x + w1, y);
+}
+// 「贴上去」：像剪下来的纸拍到海报上（略大、略斜 → 落定）
+function paste(t, t0, x, y, draw, d = 0.3) {
+  const p = P(t, t0, d); if (p <= 0) return;
+  const s = lerp(1.16, 1, outC(p));
+  g.save(); g.globalAlpha *= clamp(p * 3); g.translate(x, y); g.rotate(lerp(-0.06, 0, outBack(p, 1.4))); g.scale(s, s); g.translate(-x, -y);
+  draw(); g.restore();
+}
+// 手绘箭头：二次曲线 + 轻微抖动 + 开口箭头，p 是画出来的比例
+function handArrow(x0, y0, cx, cy, x1, y1, p, o = {}) {
+  if (p <= 0) return;
+  const N = 48, n = Math.ceil(N * p), wob = o.wob ?? 1.6, seed = o.seed ?? 1;
+  const pt = (u) => { const x = qb(x0, cx, x1, u), y = qb(y0, cy, y1, u), dx = 2 * (1 - u) * (cx - x0) + 2 * u * (x1 - cx), dy = 2 * (1 - u) * (cy - y0) + 2 * u * (y1 - cy);
+    const L = Math.hypot(dx, dy) || 1, k = wob * Math.sin(u * 9 + seed) * Math.sin(Math.PI * u); return [x - dy / L * k, y + dx / L * k, dx / L, dy / L]; };
+  g.save(); g.strokeStyle = o.col ?? C.ink2; g.lineWidth = o.w ?? 4.5; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = pt(Math.min(p, i / N)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  const hp = P(p, 0.85, 0.15);
+  if (hp > 0) { const [ex, ey, ux, uy] = pt(p), hl = (o.head ?? 22) * hp;
+    g.beginPath(); for (const s of [-1, 1]) { const a = Math.atan2(-uy, -ux) + s * 0.5; g.moveTo(ex, ey); g.lineTo(ex + Math.cos(a) * hl, ey + Math.sin(a) * hl); } g.stroke(); }
+  g.restore();
+}
+// 手写字：从左往右「写」出来
+function handText(s, x, y, size, p, o = {}) {
+  if (p <= 0) return; const f = fHand(size), w = tw(s, f), al = o.align ?? 'left', x0 = al === 'left' ? x : al === 'center' ? x - w / 2 : x - w;
+  g.save(); g.beginPath(); g.rect(x0 - 14, y - size, (w + 28) * p, size * 2); g.clip();
+  g.translate(x0, y); g.rotate(o.rot ?? -0.03); text(s, 0, 0, f, o.col ?? C.ink2, 'left'); g.restore();
+}
+// 手绘墨线圈：略不规则的椭圆，转 1.15 圈，p 是画出来的比例
+function inkLoop(cx, cy, rx, ry, p, seed, o = {}) {
+  if (p <= 0) return; const r = mulberry32(seed), a0 = -2.4 + r() * 0.6, ph = r() * 6, N = 90, gr = o.grow ?? 0.07;
+  g.save(); g.strokeStyle = o.col ?? C.ink2; g.lineWidth = o.w ?? 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+  for (let i = 0; i <= N * p; i++) { const u = i / N, a = a0 + u * TAU * 1.15, k = 1 + 0.04 * Math.sin(a * 3 + ph) + gr * u;
+    const x = cx + rx * k * Math.cos(a), y = cy + ry * k * Math.sin(a); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke(); g.restore();
+}
+// 纸胶带（半透明米色，两端锯齿）
+function tape(x, y, w, h, rot, a = 1) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(rot); g.fillStyle = 'rgba(232,218,178,0.8)';
+  poly(tornRect(w, h, Math.round(w * 7 + h), { edge: 0.6, endL: 3, endR: 3 })); g.fill(); g.restore();
+}
+// 罗盘星标志（参考图左上角）；onDark：画在深色标题栏里的小头像
+function compassMark(x, y, r, onDark) {
+  g.save(); g.translate(x, y);
+  if (onDark) { g.fillStyle = C.teal; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+  else { g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+  const cols = onDark ? [['#f6f1e4', '#d7cfbb']] : [[C.mustard, '#c88a0b'], [C.teal, '#2b7d81'], [C.orange, '#c4470f'], ['#2a2f2c', '#121614']];
+  for (const [R, wd, off] of [[r * 0.84, r * 0.2, 0], [r * 0.52, r * 0.13, Math.PI / 4]]) for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 - Math.PI / 2 + off, [c1, c2] = off ? (onDark ? ['#cfe9ea', '#9fd0d2'] : ['#3c4440', '#1b201e']) : cols[k % cols.length];
+    const tx = Math.cos(a) * R, ty = Math.sin(a) * R, lx = Math.cos(a - Math.PI / 2) * wd, ly = Math.sin(a - Math.PI / 2) * wd;
+    g.fillStyle = c1; g.beginPath(); g.moveTo(0, 0); g.lineTo(tx, ty); g.lineTo(lx, ly); g.closePath(); g.fill();
+    g.fillStyle = c2; g.beginPath(); g.moveTo(0, 0); g.lineTo(tx, ty); g.lineTo(-lx, -ly); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+// 背包小人（参考图站在头顶的人）：脚底中点在原点，高约 165，面朝右（dir = -1 镜像）
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function traveler(x, y, s, dir = 1, a = 1) {
+  if (a <= 0 || s <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s * dir, s);
+  g.fillStyle = 'rgba(40,34,22,0.28)'; g.beginPath(); g.ellipse(-3, 1, 26, 4.5, 0, 0, TAU); g.fill();
+  g.fillStyle = '#23272c'; poly([[-10, -76], [0, -76], [-4, -7], [-13, -7]]); g.fill();          // 后腿
+  g.fillStyle = '#2e333b'; poly([[-2, -76], [10, -76], [11, -7], [2, -7]]); g.fill();             // 前腿
+  g.fillStyle = '#e4e0d6'; rr(-17, -9, 16, 9, 3); rr(1, -9, 19, 9, 3);                          // 白球鞋
+  g.fillStyle = '#d6982c'; g.beginPath(); g.moveTo(-14, -134); g.quadraticCurveTo(0, -141, 13, -133); g.lineTo(14, -74); g.lineTo(-13, -72); g.closePath(); g.fill();   // 芥末色外套
+  g.fillStyle = 'rgba(110,62,8,0.28)'; g.beginPath(); g.moveTo(-14, -134); g.lineTo(-3, -136); g.lineTo(-4, -73); g.lineTo(-13, -72); g.closePath(); g.fill();
+  g.fillStyle = '#2b2f2e'; rr(-32, -130, 21, 54, 8); g.fillStyle = '#3c4240'; rr(-30, -112, 16, 20, 4);                  // 背包
+  g.strokeStyle = '#191c1b'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-11, -131); g.quadraticCurveTo(-2, -116, 4, -100); g.stroke();
+  g.fillStyle = '#c3871f'; g.beginPath(); g.moveTo(5, -130); g.quadraticCurveTo(16, -112, 11, -86); g.lineTo(4, -86); g.quadraticCurveTo(8, -108, -2, -126); g.closePath(); g.fill();   // 胳膊
+  g.fillStyle = '#c69172'; g.beginPath(); g.arc(8, -83, 4, 0, TAU); g.fill(); rr(-3, -146, 8, 10, 2);
+  g.beginPath(); g.ellipse(2, -156, 10, 12, 0, 0, TAU); g.fill();                                // 头
+  g.fillStyle = '#1e1915'; g.beginPath(); g.ellipse(0, -161, 11, 8.5, -0.25, Math.PI * 0.95, TAU * 1.02); g.fill();
+  g.beginPath(); g.ellipse(-6, -155, 5, 8, 0, 0, TAU); g.fill();                                 // 头发
+  g.restore();
+}
+// 多米诺骨牌（「头里」坐标）：正面 124×218，左侧面、顶面露出厚度；上半写 Token，下半是点
+const DOM = { w: 124, h: 218, sd: 15, tp: 9 };
+const PIP_POS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+function domino(tk, cx, yb, s = 1, a = 1, o = {}) {
+  if (a <= 0 || s <= 0) return;
+  const { w, h, sd, tp } = DOM, L = -w / 2, T = -h;
+  g.save(); g.globalAlpha *= a; g.translate(cx, yb); g.rotate(o.rot ?? 0); g.scale(s * (o.sx ?? 1), s * (o.sy ?? 1));
+  g.fillStyle = mix(tk.c, '#000000', 0.4); poly([[L, T], [L - sd, T - tp], [L - sd, -tp], [L, 0]]); g.fill();          // 左侧面
+  g.fillStyle = mix(tk.c, '#ffffff', 0.25); poly([[L, T], [L - sd, T - tp], [L + w - sd, T - tp], [L + w, T]]); g.fill(); // 顶面
+  g.fillStyle = tk.c; g.beginPath(); g.rect(L, T, w, h); g.fill();
+  const sh = g.createLinearGradient(0, T, 0, 0); sh.addColorStop(0, 'rgba(255,255,255,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0.14)');
+  g.fillStyle = sh; g.fill();
+  g.save(); g.clip(); g.globalAlpha *= 0.6; g.fillStyle = grainPat; g.fillRect(L, T, w, h); g.restore();
+  text(tk.t, 0, T + 60, fHead(tk.t.length > 1 ? 50 : 56), tk.ink);
+  g.fillStyle = rgba(tk.pip, 0.8); g.fillRect(-w * 0.32, T + 112, w * 0.64, 4);
+  g.fillStyle = tk.pip;
+  for (const [px, py] of PIP_POS[tk.pips]) { g.beginPath(); g.arc(px * 30, T + 164 + py * 30, 9.5, 0, TAU); g.fill(); }
+  if (o.ring > 0) { g.strokeStyle = rgba('#ffffff', o.ring); g.lineWidth = 7; g.strokeRect(L - sd - 9, T - tp - 9, w + sd + 18, h + tp + 18); }
+  g.restore();
+}
+// 放大镜：黑框 + 黄铜内圈 + 淡青镜片 + 白色高光 + 黑柄
+function magnifier(x, y, a, s = 1) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = 'rgba(45,36,20,0.18)'; g.beginPath(); g.arc(12, 16, 84, 0, TAU); g.fill();
+  g.save(); g.rotate(0.78); g.fillStyle = '#c9a24a'; g.fillRect(70, -17, 18, 34); g.fillStyle = '#242522'; rr(86, -14, 128, 28, 13); g.restore();
+  g.fillStyle = 'rgba(214,238,240,0.26)'; g.beginPath(); g.arc(0, 0, 76, 0, TAU); g.fill();
+  g.strokeStyle = '#242522'; g.lineWidth = 13; g.stroke();
+  g.strokeStyle = '#c9a24a'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, 50, Math.PI * 1.08, Math.PI * 1.42); g.stroke();
+  g.restore();
+}
+// 剪刀（分词器）：支点在原点，刀尖朝下，整体放大 1.2 倍；th 是张开的半角；左手柄用一根线挂一块「分词器」小纸牌
+function scissors(x, y, th, rot, a, tagA, swing) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(rot); g.scale(1.2, 1.2);
+  if (tagA > 0) {                                                                       // 小纸牌先画（在剪刀后面）
+    g.save(); g.rotate(-th); g.translate(-40, -96); g.rotate(swing); g.globalAlpha *= tagA;
+    g.strokeStyle = C.ink2; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(-46, 44); g.stroke();
+    g.translate(-46, 44); g.rotate(0.1); g.translate(-92, 0);
+    const tp2 = tornRect(196, 76, 41, { edge: 1, endL: 3, endR: 0.5 });
+    g.fillStyle = 'rgba(45,36,20,0.22)'; poly(tp2, 4, 5); g.fill(); g.fillStyle = '#f6f2e6'; poly(tp2); g.fill();
+    g.fillStyle = C.ink2; g.beginPath(); g.arc(84, 0, 5, 0, TAU); g.fill();
+    text('分词器', -8, 3, fHead(46), C.ink);
+    g.restore();
+  }
+  for (const sgn of [-1, 1]) {
+    g.save(); g.rotate(sgn * th);
+    const bl = g.createLinearGradient(-16, 0, 16, 0); bl.addColorStop(0, '#f2f4f2'); bl.addColorStop(0.45, '#c3c8c8'); bl.addColorStop(1, '#7c8384');
+    g.fillStyle = bl; g.beginPath(); g.moveTo(-18 * sgn, -18); g.lineTo(20 * sgn, -18); g.quadraticCurveTo(22 * sgn, 60, 4 * sgn, 224); g.lineTo(-2 * sgn, 224); g.quadraticCurveTo(-12 * sgn, 90, -18 * sgn, -18); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(40,44,44,0.6)'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = '#9aa0a0'; g.fillRect(-8, -46, 16, 32);
+    g.strokeStyle = C.orange; g.lineWidth = 17; g.beginPath(); g.ellipse(36 * sgn, -92, 29, 38, -sgn * 0.35, 0, TAU); g.stroke();   // 朱橙手柄
+    g.strokeStyle = 'rgba(150,40,0,0.35)'; g.lineWidth = 4; g.beginPath(); g.ellipse(36 * sgn, -92, 36, 45, -sgn * 0.35, 0.2, 2.2); g.stroke();
+    g.restore();
+  }
+  g.fillStyle = '#4a4f4f'; g.beginPath(); g.arc(0, 0, 10, 0, TAU); g.fill(); g.fillStyle = '#d8dcdc'; g.beginPath(); g.arc(-2, -2, 3.5, 0, TAU); g.fill();
+  g.restore();
+}
+
+// ===== 9:16 底座：舞台、纸片与字幕 =====
+const CX = W / 2;
+const STAGE = { top: 180, bottom: 1520 };
+const SUB_Y = 1700;
+const ROLE = { A: C.red, B: C.blue };
+const SH = (k) => TL.shots[k - 1];
+const M = (key) => TL.mark(key);
+const MS = (key, fallback) => TL.has(key) ? M(key) : fallback;
+const shotIndex = (t) => Math.max(0, TL.shots.findLastIndex((s) => t >= s.start));
+const rise = (t, start, d = 0.3) => outC(P(t, start, d));
+const fade = (t, start, d = 0.3) => 1 - P(t, start, d);
+const sinPulse = (t, start, d) => Math.sin(Math.PI * P(t, start, d));
+
+function layer(x, y, s, r, a, draw) {
+  if (a <= 0 || s <= 0) return;
+  g.save();
+  g.translate(x, y);
+  g.rotate(r);
+  g.scale(s, s);
+  g.globalAlpha *= a;
+  draw();
+  g.restore();
+}
+
+function paperSlip(w, h, seed, fill = C.strip, draw) {
+  const pts = tornRect(w, h, seed, { edge: 2.5, endL: 7, endR: 7 });
+  g.fillStyle = 'rgba(47,36,20,0.23)';
+  poly(pts, 5, 7); g.fill();
+  g.fillStyle = fill;
+  poly(pts); g.fill();
+  g.save();
+  g.clip();
+  g.save(); g.globalAlpha *= 0.46; g.fillStyle = grainPat;
+  g.fillRect(-w / 2 - 8, -h / 2 - 3, w + 16, h + 6); g.restore();
+  if (draw) draw();
+  g.restore();
+}
+
+function drawTex(piece, x, y, s, r, a = 1) {
+  const { c, w, h, pad } = piece;
+  layer(x, y, s, r, a, () => g.drawImage(c, -w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2));
+}
+
+function fitSize(str, font, size, maxWidth) {
+  while (size > 1 && tw(str, font(size)) > maxWidth) size--;
+  return size;
+}
+
+function posterTitle(str, x, y, size, maxWidth, accent, align = 'left') {
+  const fs = fitSize(str, fHead, size, maxWidth);
+  const w = tw(str, fHead(fs));
+  headline(str, align === 'center' ? x - w / 2 : x, y, fs, accent);
+  return w;
+}
+
+function drawSeal(x, y, r, a = 1, k = 1) {
+  layer(x, y, k, -0.13, a, () => {
+    for (const [ox, oy, col] of [[5, 7, 'rgba(55,29,13,0.22)'], [0, 0, C.orange]]) {
+      g.fillStyle = col;
+      g.beginPath(); g.arc(ox, oy, r, 0, TAU); g.fill();
+    }
+    g.strokeStyle = C.strip; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, r - 8, 0, TAU); g.stroke();
+    g.lineWidth = r * 0.16; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-r * 0.42, 0); g.lineTo(-r * 0.12, r * 0.28); g.lineTo(r * 0.45, -r * 0.31); g.stroke();
+  });
+}
+
+function drawHeader(brand, label) {
+  compassMark(105, 218, 29, false);
+  text(brand, 153, 220, fUI(30, 600), C.ink, 'left');
+  if (label) {
+    g.save();
+    g.letterSpacing = '4px';
+    g.font = fLabel(22);
+    g.fillStyle = C.ink2; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText(label, 915, 219, 540);
+    g.restore();
+  }
+  g.fillStyle = '#5d6056'; g.fillRect(937, 218, 66, 2);
+  g.fillStyle = 'rgba(52,54,47,0.20)'; g.fillRect(76, 269, 928, 1.5);
+}
+
+function drawAmbient(t, animate = true) {
+  g.drawImage(PAPER, 0, 0);
+  const u = animate ? t : 0;
+  g.save();
+  g.globalAlpha = 0.31 + 0.075 * Math.sin(u * 0.6);
+  g.drawImage(LIGHT, -110 + 52 * Math.sin(u * 0.19), -90 + 44 * Math.cos(u * 0.15), W + 220, H + 180);
+  g.restore();
+  if (!animate) return;
+
+  for (const [i, s] of SCRAPS.entries()) {
+    const side = i % 2 ? 1 : -1;
+    const x = CX + side * (410 + 50 * Math.sin(s.ph + u * 0.41));
+    const y = 337 + i * 101 + 28 * Math.sin(s.ph + u * 0.57);
+    layer(x, y, 0.85, s.ph + s.spin * u, s.a * 0.62, () => {
+      g.drawImage(s.c, -s.w / 2, -s.h / 2, s.w, s.h);
+    });
+  }
+}
+
+function drawPaperPieces(t, sun, teal, graph, animate = true) {
+  const u = animate ? t : 0;
+  const enter = (delay) => animate ? rise(t, delay, 0.4) : 1;
+  const b = enter(0), c = enter(0.1), d = enter(0.2);
+  if (sun) {
+    const [x, y, s, a = 1] = sun;
+    drawTex(SUN, x, y + 5 * Math.sin(u * 0.91), s * (1 + 0.012 * Math.sin(u * 1.3) + 0.12 * (1 - b)), 0.043 * u, b * a);
+  }
+  if (teal) {
+    const [x, y, s, r = -0.075] = teal;
+    drawTex(TEAL, x, y + 5 * Math.sin(u * 1.1 + 1), s * (1 + 0.08 * (1 - c)), r + 0.013 * Math.sin(u * 0.8), c);
+  }
+  if (graph) {
+    const [x, y, s, r = -0.075] = graph;
+    const sw = 4 * Math.sin(u * 0.94 + 1), tilt = r + 0.01 * Math.sin(u * 0.7);
+    layer(x, y + sw, s, tilt, d, () => {
+      g.fillStyle = 'rgba(51,36,24,0.17)'; poly(GRAPH.pts, 6, 9); g.fill();
+      drawTex(GRAPH, 0, 0, 1, 0);
+    });
+  }
+}
+
+const SUB_BRUSH = [...(TL.emphasis || [])].filter(Boolean).sort((a, b) => b.length - a.length);
+const SUB_COL = (TL.highlights || []).filter((h) => h.text).map((h) => [h.text, ROLE[h.role] || C.red]);
+function buildSubtitle(c, i) {
+  const str = c.text;
+  const color = Array(str.length).fill(C.ink);
+  const used = Array(str.length).fill(false);
+  const brushes = [];
+  const matches = (word, run) => {
+    for (let j = str.indexOf(word); j >= 0; j = str.indexOf(word, j + word.length)) run(j, j + word.length);
+  };
+  for (const [word, col] of SUB_COL) matches(word, (j, end) => color.fill(col, j, end));
+
+  let offset = 0;
+  const times = (TL.chars || []).filter((ch) => ch.cue === c.id).map((ch) => {
+    const item = [offset, ch.start];
+    offset += ch.text.length;
+    return item;
+  });
+  for (const word of SUB_BRUSH) matches(word, (j, end) => {
+    if (used.slice(j, end).some(Boolean)) return;
+    used.fill(true, j, end);
+    const match = times.findLast(([start]) => start <= j);
+    brushes.push({ j, end, time: match?.[1] ?? c.start ?? c.show });
+  });
+
+  const segments = [];
+  for (let j = 0, start = 0; j <= str.length; j++) {
+    if (j > start && (j === str.length || color[j] !== color[start])) {
+      segments.push({ str: str.slice(start, j), col: color[start] });
+      start = j;
+    }
+  }
+  // 量实际分色字宽，48 → 36 px；极宽字符再按比例收窄。纸带主体始终 ≤ 960 px。
+  const bodyWidth = (font) => segments.reduce((w, seg) => w + tw(seg.str, font), 0);
+  let size = 48;
+  while (size > 36 && bodyWidth(fHead(size)) > 864) size--;
+  const font = fHead(size), width = bodyWidth(font), sx = Math.min(1, 864 / Math.max(1, width));
+  const measure = (j) => {
+    let start = 0, w = 0;
+    for (const seg of segments) {
+      const n = clamp(j - start, 0, seg.str.length);
+      w += tw(seg.str.slice(0, n), font);
+      start += seg.str.length;
+    }
+    return w;
+  };
+  const prev = TL.cues[i - 1];
+  return {
+    segments, brushes: brushes.map((b) => ({ ...b, x: measure(b.j), w: measure(b.end) - measure(b.j) })),
+    font, width, sx, continuous: !!prev && prev.hide >= c.show - 0.001,
+    rot: (mulberry32(i + 97)() - 0.5) * 0.012, seed: 301 + i,
+  };
+}
+const SUBS = new Map(NOSUB ? [] : TL.cues.map((c, i) => [c, buildSubtitle(c, i)]));
+
+function drawSubtitle(t) {
+  if (NOSUB) return;
+  const cue = TL.cueAt(t);
+  const sub = SUBS.get(cue);
+  if (!sub) return;
+  const a = sub.continuous ? 1 : P(t, cue.show, 0.08);
+  layer(CX, SUB_Y, 1, sub.rot, a, () => {
+    paperSlip(sub.width * sub.sx + 96, 104, sub.seed, C.sub, () => {
+      g.save(); g.scale(sub.sx, 1);
+      const x0 = -sub.width / 2;
+      for (const b of sub.brushes) brush(x0 + b.x - 6, 21, b.w + 12, 28, rise(t, b.time - 0.04, 0.28), b.j % 3);
+      let x = x0;
+      for (const seg of sub.segments) {
+        text(seg.str, x, 3, sub.font, seg.col, 'left');
+        x += tw(seg.str, sub.font);
+      }
+      g.restore();
+    });
+  });
+}
+
+function clipScene() {
+  g.beginPath(); g.rect(0, STAGE.top, W, STAGE.bottom - STAGE.top); g.clip();
+}
+const SWEEP_Y = (STAGE.top + STAGE.bottom) / 2;
+function sweepCut(t, cut) {
+  if (t < cut - 0.32 || t >= cut + 0.4) return;
+  g.save(); g.translate(CX, SWEEP_Y); g.rotate(-0.19);
+  SWEEP.forEach((s, i) => {
+    const o = SWEEP.length - 1 - i;
+    const pin = rise(t, cut - 0.32 + 0.04 * o, 0.31 - 0.04 * o);
+    const pout = P(t, cut + 0.02 * o, 0.29);
+    if (pin <= 0 || pout >= 1) return;
+    const dir = i % 2 ? -1 : 1;
+    const x = dir * 1800 * (pin - 1 + pout * pout);
+    const y = (i - 1.5) * 386;
+    g.drawImage(s.c, x - s.w / 2, y - s.h / 2);
+  });
+  g.restore();
+}
+
+const TEAR_EDGE = (() => {
+  const rand = mulberry32(71);
+  return Array.from({ length: 41 }, (_, i) => {
+    const p = i / 40;
+    return [lerp(644, 459, p) + 18 * Math.sin(p * 15) + (rand() - 0.5) * 26, lerp(-60, H + 60, p)];
+  });
+})();
+function tearCut(t, cut, paint) {
+  const p = P(t, cut, 0.48);
+  if (p <= 0 || p >= 1) return;
+  const keep = g;
+  try {
+    g = LG;
+    动效.resetCtx(g);
+    paint(cut - 0.001);
+  } finally {
+    g = keep;
+  }
+  const fly = p * p, lift = rise(p, 0, 0.25);
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(CX + side * (850 * fly + 9 * lift), SWEEP_Y + 116 * fly);
+    g.rotate(side * (0.045 * lift + 0.28 * fly));
+    g.translate(-CX, -SWEEP_Y);
+    const x = side < 0 ? -100 : W + 100;
+    poly([[x, -60], ...TEAR_EDGE, [x, H + 60]]);
+    g.clip();
+    g.drawImage(LAYER, 0, 0);
+    g.beginPath();
+    TEAR_EDGE.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py));
+    g.strokeStyle = '#fbf7e9'; g.lineWidth = 12; g.lineJoin = 'round'; g.stroke();
+    g.restore();
+  }
+}
+
+// ===== 场景：按新分镜重写 =====
+const FX_DEFAULT = true;
+const FX_KINDS = ['撕海报', '纸条斜扫', '钻进去'];
+const FX_PLAN = {}; // 交界从 1 数。例 { 2: '钻进去', 5: '无' }
+const CUTS = TL.shots.slice(1).map((shot, i) => ({
+  time: shot.start, kind: FX_PLAN[i + 1] ?? FX_KINDS[i % FX_KINDS.length],
+}));
+
+function titleLines(title) {
+  const chars = [...title.trim()];
+  if (tw(title, fHead(111)) <= 820) return [title];
+  const mid = Math.ceil(chars.length / 2);
+  const space = chars.findIndex((ch, i) => i >= mid - 3 && i <= mid + 3 && /[ ，、：]/.test(ch));
+  const split = space < 1 ? mid : space + 1;
+  return [chars.slice(0, split).join('').trim(), chars.slice(split).join('').trim()].filter(Boolean);
+}
+
+const POSTERS = TL.shots.map((shot, index) => {
+  const words = (shot.keywords || []).filter(Boolean);
+  const pages = [];
+  for (let offset = 0; offset < words.length; offset += 4) {
+    const page = words.slice(offset, offset + 4).map((word, i) => {
+      const role = (TL.highlights || []).find((h) => h.text === word)?.role;
+      const seed = 510 + 31 * index + offset + i;
+      const size = fitSize(word, fSlip, 54, 700);
+      return { word, role, seed, font: fSlip(size), width: tw(word, fSlip(size)) + 88 };
+    });
+    pages.push(page);
+  }
+  const lines = titleLines(shot.title || TL.title || '知识图鉴');
+  const size = Math.min(...lines.map((line) => fitSize(line, fHead, 126, 790)));
+  return { shot, index, pages, lines, size };
+});
+
+function drawPoster(t, index) {
+  const { shot, pages, lines, size } = POSTERS[index];
+  const since = t - shot.start;
+  const span = shot.end - shot.start;
+  const at = shot.start + Math.min(span * 0.16, index ? 0.12 : 0.02);
+  const lastY = 474 + (lines.length - 1) * (size + 15);
+  const across = pages.length ? span / pages.length : span;
+  const pageNumber = pages.length ? Math.min(pages.length - 1, Math.floor(Math.max(0, since) / across)) : 0;
+  const cards = pages[pageNumber] || [];
+  const pageStart = shot.start + pageNumber * across;
+
+  // 纵向海报：标题叠在顶部，主体占中段，纸条和印章落在前景。
+  const headIn = rise(t, shot.start, 0.45);
+  layer(395, 913 + (1 - headIn) * 42, 0.86, 0, headIn, () => {
+    g.drawImage(HEADTEX, HB.x0 - HEAD.ox, HB.y0 - HEAD.oy, HB.x1 - HB.x0, HB.y1 - HB.y0);
+    g.fillStyle = '#242922'; g.beginPath();
+    g.ellipse(0, 0, HEAD.rx, HEAD.ry, 0, 0, TAU); g.fill();
+    g.fillStyle = C.path; poly([[-191, 24], [202, 22], [219, 38], [-177, 41]]); g.fill();
+  });
+  const titleA = rise(t, at, 0.27);
+  layer(0, -18 * (1 - titleA), 1, 0, titleA, () => {
+    lines.forEach((line, i) => posterTitle(line, 95, 474 + i * (size + 15), size, 790, i ? null : [0, [...line][0].length]));
+    brush(91, lastY + size * 0.62, Math.min(739, tw(lines.at(-1), fHead(size)) + 90), 44, rise(t, at + 0.13, 0.31), index);
+  });
+
+  const y0 = cards.length > 2 ? 795 : 825;
+  if (cards.length) {
+    const note = rise(t, pageStart + 0.22, 0.37);
+    handText('关键词', 928, 716, 49, note, { align: 'right', rot: -0.06 });
+    handArrow(814, 720, 776, 729, 716, y0 - 40, note, { seed: index + 20 });
+  }
+  cards.forEach(({ word, role, seed, font, width }, i) => {
+    const limit = Math.min(pageStart + across * 0.65, shot.end - 0.08);
+    const start = clamp(MS(word, pageStart + 0.18 + i * 0.16) - 0.04, pageStart, Math.max(pageStart, limit));
+    const sw = FX_DEFAULT ? 动效.sway(t, seed, { dy: 2, deg: 0.65, breath: 0 }) : { dy: 0, r: 0 };
+    const x = CX + Math.min(65, (816 - width) / 2) * (i % 2 ? -1 : 1), y = y0 + i * 144 + sw.dy;
+    paste(t, start, x, y, () => {
+      layer(x, y, 1, sw.r + (i % 2 ? -0.045 : 0.036), 1, () => {
+        paperSlip(width, 94, seed, ROLE[role] || C.strip, () => {
+          text(word, 0, 4, font, role === 'A' ? '#fff9ec' : C.ink);
+        });
+        tape(-width / 2 + 33, -44, 85, 26, -0.39, 0.91);
+      });
+    }, 0.22);
+  });
+  const stampAt = shot.start + Math.min(0.65, span * 0.42);
+  const stamp = P(t, stampAt, 0.17);
+  drawSeal(883, 1344, 54, stamp, lerp(1.55, 1, outC(stamp)));
+}
+
+// 自定义镜头位移和局部叠层可在此接入。撕海报重绘上一镜时也会调用。
+function fxBefore(t, index) {}
+function fxAfter(t, index) {}
+
+function paint(t) {
+  const index = shotIndex(t), shot = TL.shots[index];
+  drawAmbient(t, FX_DEFAULT);
+  g.save(); clipScene();
+  const z = FX_DEFAULT ? 动效.zoom(t, shot.start, { rate: 0.009, max: 4.5 }) : 1;
+  const sunX = [751, 724, 782][index % 3];
+  g.translate(CX, 888); g.scale(z, z); g.translate(-CX, -888);
+  drawPaperPieces(t, [sunX, 1105, 0.72], [262, 1002, 0.88], [638, 1300, 1.62], FX_DEFAULT);
+  fxBefore(t, index);
+  drawPoster(t, index); // 场景替换入口：保持 t 与 index，返回前配对 save / restore。
+  g.restore();
+  g.save(); clipScene(); fxAfter(t, index); g.restore();
+}
+
+function diveCut(t, cut) {
+  const p = t < cut ? 1 - rise(t, cut - 0.29, 0.29) : rise(t, cut, 0.36);
+  if (p >= 1) return;
+  const r = 1110 * p;
+  g.save();
+  g.beginPath(); g.rect(0, 270, W, STAGE.bottom - 270);
+  g.arc(530, 916, r, 0, TAU, true);
+  g.clip('evenodd');
+  g.drawImage(PAPER, 0, 0);
+  g.restore();
+  if (r > 3) {
+    g.strokeStyle = 'rgba(142,116,66,0.7)'; g.lineWidth = 8;
+    g.beginPath(); g.arc(530, 916, r, 0, TAU); g.stroke();
+  }
+}
+
+function render(t) {
+  g = MAIN;
+  动效.resetCtx(g);
+  paint(t);
+  if (FX_DEFAULT) {
+    g.save(); clipScene(); g.beginPath(); g.rect(0, 270, W, STAGE.bottom - 270); g.clip();
+    for (const { time, kind } of CUTS) {
+      if (kind === '撕海报') tearCut(t, time, paint);
+      else if (kind === '纸条斜扫') sweepCut(t, time);
+      else if (kind === '钻进去') diveCut(t, time);
+    }
+    g.restore();
+  }
+  drawHeader('知识图鉴', TL.title);
+  drawSubtitle(t);
+}
+
+window.DURATION = TL.duration;
+window.ready = false;
+window.seek = (t) => render(clamp(t, 0, TL.duration));
+document.fonts.ready.then(() => {
+  render(0);
+  window.ready = true;
+});
+</script>
+</body>
+</html>

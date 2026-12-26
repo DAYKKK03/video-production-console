@@ -1,0 +1,9 @@
+.git
+**/.git
+.env*
+**/.env*
+data
+projects
+**/__pycache__
+**/.DS_Store
+tests

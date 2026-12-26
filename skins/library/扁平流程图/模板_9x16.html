@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扁平流程图 · 通用母版（9:16）</title>
+<!--
+  改编自 dashi-animationstyle 的扁平流程图。
+  https://github.com/chuspeeism/dashi-animationstyle
+
+MIT License
+
+Copyright (c) 2026 Dashi AI Lab（《大师的AI小灶》）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #fcf9ec; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #stage canvas { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script src="timeline.js"></script>
+<script src="动效部件.js"></script>
+<script>
+'use strict';
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const FONT_HEAVY = '"MiSans", "Lantinghei SC", "PingFang SC", sans-serif';
+const FONT_BODY = '"MiSans", "PingFang SC", sans-serif';
+const font = (weight, size) => `${weight} ${size}px ${weight >= 800 ? FONT_HEAVY : FONT_BODY}`;
+const TL = window.TL ?? {};
+const NOSUB = /[?&]nosub=1(?:&|$)/.test(location.search);
+const C = {
+  bg: '#fcf9ec', paper: '#fffdf6', amber: '#fbbf2f', amber2: '#f7a30e', amberD: '#e08a06', amberL: '#fde7a0',
+  ring: '#efe8d6', shadow: '#efe3c2', ink: '#1a1410', ink2: '#2b241b', mute: '#7d7363', faint: '#b9b09c', text2: '#5f574a',
+  red: '#d41928', blue: '#2373ce', orange: '#ee8013', green: '#4f9d34', gold: '#d98e04', pill: '#f5eedb',
+};
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const outC = (p) => 1 - Math.pow(1 - p, 3);
+const inOutC = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const outBack = (p) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const qb = (a, c, b, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;   // 二次贝塞尔
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(a, b, p) { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * p)).join(',')})`; }
+function rgba(h, a) { const [r, gg, b] = hex(h); return `rgba(${r},${gg},${b},${a})`; }
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+const wCache = new Map();
+function tw(s, f) { const k = f + '|' + s; let v = wCache.get(k); if (v === undefined) { g.save(); g.font = f; v = g.measureText(s).width; g.restore(); wCache.set(k, v); } return v; }
+function rrect(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function text(s, x, y, f, col, align = 'center', base = 'middle') { g.font = f; g.fillStyle = col; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); }
+// 弹出：scale 用 outBack，透明度更快到 1
+function popS(t, t0, d = 0.35) { return outBack(P(t, t0, d)); }
+function popA(t, t0, d = 0.35) { return P(t, t0, d * 0.45); }
+
+// ---------- 绘制部件 ----------
+function badge(x, y, n, s = 1, a = 1) {
+  if (a <= 0) return;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = C.amber;
+  g.beginPath(); g.moveTo(20, -15); g.lineTo(42, 0); g.lineTo(20, 15); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill();
+  text(String(n), 0, 2, font(900, 34), '#ffffff');
+  g.restore();
+}
+
+function arrow(x0, y0, cx, cy, x1, y1, p, w = 18) {
+  if (p <= 0) return;
+  const N = 64, pts = [];
+  for (let i = 0; i <= N * p; i++) { const u = i / N; pts.push([qb(x0, cx, x1, u), qb(y0, cy, y1, u)]); }
+  const u = p, ex = qb(x0, cx, x1, u), ey = qb(y0, cy, y1, u);
+  const dx = 2 * (1 - u) * (cx - x0) + 2 * u * (x1 - cx), dy = 2 * (1 - u) * (cy - y0) + 2 * u * (y1 - cy), L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const gr = g.createLinearGradient(x0, y0, ex, ey);
+  gr.addColorStop(0, 'rgba(252,236,190,0)'); gr.addColorStop(0.35, '#fbe3a0'); gr.addColorStop(1, C.amber2);
+  const hl = w * 2.1;
+  g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineTo(ex - ux * hl * 0.6, ey - uy * hl * 0.6); g.stroke();
+  g.fillStyle = C.amber2; g.beginPath();
+  g.moveTo(ex + ux * hl * 0.55, ey + uy * hl * 0.55);
+  g.lineTo(ex - ux * hl * 0.7 - uy * hl * 0.85, ey - uy * hl * 0.7 + ux * hl * 0.85);
+  g.lineTo(ex - ux * hl * 0.7 + uy * hl * 0.85, ey - uy * hl * 0.7 - ux * hl * 0.85);
+  g.closePath(); g.fill();
+}
+
+const CH = { size: 56, h: 90, r: 20 };
+
+function chipW(tk) { return tw(tk.t, font(900, CH.size)) + CH.size; }
+
+function chip(tk, x, y, s = 1, a = 1, opts = {}) {
+  if (a <= 0 || s <= 0) return;
+  const w = chipW(tk), h = CH.h, col = tk.c;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = mix(col, '#000000', 0.22); rrect(-w / 2, -h / 2 + 7, w, h, CH.r); g.fill();
+  g.fillStyle = col; rrect(-w / 2, -h / 2, w, h, CH.r); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.16)'; rrect(-w / 2 + 6, -h / 2 + 6, w - 12, h * 0.38, 14); g.fill();
+  if (opts.ring) { g.strokeStyle = rgba('#ffffff', opts.ring); g.lineWidth = 6; rrect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14, CH.r + 6); g.stroke(); }
+  text(tk.t, 0, 4, font(900, CH.size), '#ffffff');
+  g.restore();
+}
+
+function arrowFlow(x0, y0, cx, cy, x1, y1, t, t0, a = 1) {
+  if (!FX_DEFAULT || t < t0 || a <= 0) return;
+  const u = ((t - t0) / 1.6) % 1, k = 0.12 + 0.78 * u;
+  g.save(); g.globalAlpha *= Math.sin(Math.PI * u) * a; g.fillStyle = '#fffaf0';
+  g.beginPath(); g.arc(qb(x0, cx, x1, k), qb(y0, cy, y1, k), 7, 0, TAU); g.fill(); g.restore();
+}
+
+function fxSweep(t, c) {   // 琥珀色块从左往右扫进来盖满，切点后从左往右扫走；块上有白色流程箭头
+  const lead = lerp(-260, W + 260, inOutC(P(t, c - 0.32, 0.32))), tail = lerp(-260, W + 260, inOutC(P(t, c + 0.04, 0.34)));
+  const sl = 150, band = (x0, x1, col) => { if (x1 <= x0) return; g.fillStyle = col; g.beginPath(); g.moveTo(x0 + sl, FX_Y0); g.lineTo(x1 + sl, FX_Y0); g.lineTo(x1 - sl, FX_Y1); g.lineTo(x0 - sl, FX_Y1); g.closePath(); g.fill(); };
+  band(tail - 60, lead + 60, C.shadow); band(tail, lead, C.amber); band(lead - 46, lead, C.amber2); band(tail, tail + 36, C.amberL);
+  g.save(); g.beginPath(); g.moveTo(tail + sl, FX_Y0); g.lineTo(lead - 46 + sl, FX_Y0); g.lineTo(lead - 46 - sl, FX_Y1); g.lineTo(tail - sl, FX_Y1); g.closePath(); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 34; g.lineCap = 'round'; g.lineJoin = 'round';
+  const off = (((t - c) * 900) % 360 + 360) % 360;
+  for (let x = -360 + off; x < W + 360; x += 360) for (const y of [575, 880, 1185]) { g.beginPath(); g.moveTo(x - 50, y - 90); g.lineTo(x + 40, y); g.lineTo(x - 50, y + 90); g.stroke(); }
+  g.restore();
+}
+
+// ---------- 时间线与竖屏布局 ----------
+const CX = W / 2;
+const STAGE = { top: 272, bottom: 1520 };
+const HEAD = { top: 140, h: 108 };
+const SUB = { x: 60, y: 1680, w: W - 120, h: 80 };
+const FX_DEFAULT = true;
+const ROLE = { A: C.red, B: C.blue };
+const OTHER = [C.orange, C.green, C.gold];
+const HIGHLIGHTS = list(TL.highlights).filter((h) => typeof h?.text === 'string' && h.text);
+const CUES = list(TL.cues).filter((c) => typeof c?.text === 'string').map((c) => ({
+  ...c, show: c.show ?? c.start ?? 0, hide: c.hide ?? c.end ?? Infinity,
+})).sort((a, b) => a.show - b.show);
+const SHOTS = list(TL.shots).filter((s) => Number.isFinite(s?.start)).slice().sort((a, b) => a.start - b.start);
+const DURATION = Number.isFinite(TL.duration) ? Math.max(0, TL.duration) : Math.max(0,
+  ...SHOTS.map((s) => s.end ?? s.start), ...CUES.map((c) => Number.isFinite(c.hide) ? c.hide : c.show));
+if (!SHOTS.length) SHOTS.push({ start: 0, end: DURATION, title: TL.title });
+
+function list(value) { return Array.isArray(value) ? value : []; }
+function markTime(key, edge, fallback) {
+  const mark = TL.marks?.[key];
+  const time = Array.isArray(mark) ? (mark[edge === 'end' ? 1 : 0] ?? mark[0])
+    : typeof mark === 'number' ? mark : (mark?.[edge] ?? mark?.start);
+  if (Number.isFinite(time)) return time;
+  const read = edge === 'end' ? TL.markEnd : TL.mark;
+  if (typeof TL.has === 'function' && typeof read === 'function' && TL.marks && TL.has(key)) {
+    const value = read.call(TL, key);
+    if (Number.isFinite(value)) return value;
+  }
+  return fallback;
+}
+function wordColor(word, index) {
+  const entry = HIGHLIGHTS.find((h) => h.text === word);
+  return entry ? ROLE[entry.role] || C.red : OTHER[index % OTHER.length];
+}
+function fitText(str, x, y, f, col, maxWidth, align = 'center') {
+  g.font = f; g.fillStyle = col; g.textBaseline = 'middle'; g.textAlign = align;
+  g.fillText(str, x, y, maxWidth);
+}
+function fillRound(x, y, w, h, r, color) {
+  g.fillStyle = color; rrect(x, y, w, h, r); g.fill();
+}
+function panel(x, y, w, h, head = 0, label = '') {
+  fillRound(x + 8, y + 12, w, h, 30, C.shadow);
+  fillRound(x, y, w, h, 30, C.paper);
+  if (head > 0) {
+    g.save(); rrect(x, y, w, h, 30); g.clip();
+    g.fillStyle = C.amber; g.fillRect(x, y, w, head); g.restore();
+    if (label) fitText(label, x + 34, y + head / 2, font(900, 36), C.ink, w - 166, 'left');
+    g.fillStyle = 'rgba(26,20,16,0.35)';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + w - 42 - 24 * i, y + head / 2, 6, 0, TAU); g.fill(); }
+  }
+  g.strokeStyle = '#f3dfa6'; g.lineWidth = 3; rrect(x, y, w, h, 30); g.stroke();
+}
+function heading(n, title) {
+  if (n != null) badge(116, 352, n);
+  const x = n == null ? 86 : 177;
+  fitText(title, x, 354, font(900, 58), C.ink, W - x - 90, 'left');
+}
+function downArrow(y0, y1, t, t0, x = CX, bend = 52) {
+  const ar = [x, y0, x + bend, (y0 + y1) / 2, x, y1];
+  arrow(...ar, outC(P(t, t0, 0.38)), 17);
+  arrowFlow(...ar, t, t0 + 0.38);
+}
+function clipStage() {
+  g.beginPath(); g.rect(0, STAGE.top, W, STAGE.bottom - STAGE.top); g.clip();
+}
+
+// ---------- 背景与转场 ----------
+const BG_COLS = ['#f8e2a6', '#f6d9bd', '#dcead0', '#efe3c2', '#fbe9b8'];
+const SHAPES = Array.from({ length: 30 }, (_, i) => {
+  const h = (k) => 动效.hash(i * 9.13 + k * 3.71);
+  return { x: h(1) * 1230, y: 305 + h(2) * 1155, r: 8 + h(3) * 18, kind: Math.floor(h(4) * 5),
+    col: BG_COLS[Math.floor(h(5) * BG_COLS.length)], ph: h(6) * TAU, spin: (h(7) - 0.5) * 0.7, v: 7 + h(8) * 11 };
+});
+function drawRings(t, drift) {
+  const cx = 735, cy = 840 - 104 * Math.sin(drift / 1380), r = 454;
+  g.strokeStyle = C.ring; g.lineCap = 'round'; g.lineWidth = 4;
+  g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.lineWidth = 7;
+  const spin = FX_DEFAULT ? 0.06 * t : 0;
+  for (let k = 0; k < 24; k++) {
+    const a = k * TAU / 24 + spin, r0 = k % 6 === 0 ? r - 62 : r - 37;
+    g.beginPath(); g.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a));
+    g.lineTo(cx + (r - 19) * Math.cos(a), cy + (r - 19) * Math.sin(a)); g.stroke();
+  }
+  const hand = (angle, length, width) => {
+    g.lineWidth = width; g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + length * Math.cos(angle), cy + length * Math.sin(angle)); g.stroke();
+  };
+  hand(-0.8 + spin, 216, 13); hand(-2.4 + spin * 4, 365, 5);
+  g.fillStyle = C.ring; g.beginPath(); g.arc(cx, cy, 13, 0, TAU); g.fill();
+}
+function drawShapes(t, drift) {
+  if (!FX_DEFAULT) return;
+  const mod = (v, m) => ((v % m) + m) % m;
+  for (const s of SHAPES) {
+    const x = mod(s.x - s.v * t, 1230) - 75;
+    const y = 290 + mod(s.y - 290 - drift * 0.1 + 12 * Math.sin(0.9 * t + s.ph), 1200);
+    g.save(); g.translate(x, y); g.rotate(s.ph + s.spin * t); g.fillStyle = s.col; g.strokeStyle = s.col;
+    const r = s.r;
+    if (s.kind === 0) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+    else if (s.kind === 1) { g.lineWidth = 5; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+    else if (s.kind === 2) { rrect(-r, -r, 2 * r, 2 * r, r * 0.35); g.fill(); }
+    else if (s.kind === 3) { const a = r * 0.26; g.fillRect(-r, -a, 2 * r, 2 * a); g.fillRect(-a, -r, 2 * a, 2 * r); }
+    else { g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.9, r * 0.6); g.lineTo(-r * 0.9, r * 0.6); g.closePath(); g.fill(); }
+    g.restore();
+  }
+}
+const FX_Y0 = STAGE.top, FX_Y1 = STAGE.bottom;
+const IRIS_Y = (FX_Y0 + FX_Y1) / 2;
+const IRIS_R = Math.hypot(CX, (FX_Y1 - FX_Y0) / 2) + 48;
+function fxIris(radius) {
+  g.fillStyle = C.amber; g.beginPath(); g.rect(0, FX_Y0, W, FX_Y1 - FX_Y0);
+  if (radius > 0) g.arc(CX, IRIS_Y, radius, 0, TAU, true);
+  g.fill('evenodd');
+  if (radius > 0) {
+    g.lineWidth = 14; g.strokeStyle = C.shadow; g.beginPath(); g.arc(CX + 5, IRIS_Y + 7, radius + 7, 0, TAU); g.stroke();
+    g.strokeStyle = C.amber2; g.beginPath(); g.arc(CX, IRIS_Y, radius + 7, 0, TAU); g.stroke();
+  }
+}
+const FX_KINDS = ['slide', 'sweep', 'iris'];
+function shotIndex(t) {
+  return Math.max(0, SHOTS.findLastIndex((shot) => t >= shot.start));
+}
+function drawTransition(t, cut, kind) {
+  if (!FX_DEFAULT) return;
+  if (t < 0.62) fxIris(IRIS_R * outC(P(t, 0, 0.62)));
+  if (kind === 'sweep' && t > cut - 0.32 && t < cut + 0.38) fxSweep(t, cut);
+  if (kind === 'iris' && t >= cut - 0.3 && t < cut + 0.42) {
+    const p = t < cut ? 1 - Math.pow(P(t, cut - 0.3, 0.3), 3) : outC(P(t, cut, 0.42));
+    fxIris(IRIS_R * p);
+  }
+}
+
+// ---------- 固定标题带与字幕 ----------
+function drawHeader() {
+  g.fillStyle = C.amber; g.fillRect(0, HEAD.top, W, HEAD.h);
+  g.fillStyle = 'rgba(160,100,0,0.12)'; g.fillRect(0, HEAD.top + HEAD.h, W, 5);
+  if (TL.title) fitText(TL.title, 68, HEAD.top + HEAD.h / 2 + 3, font(900, 62), C.ink, W - 136, 'left');
+}
+const SUB_HL = [
+  ...list(TL.emphasis).filter((w) => typeof w === 'string' && w).map((word) => ({ word, brush: true })),
+  ...HIGHLIGHTS.map((h) => ({ word: h.text, color: ROLE[h.role] || C.red })),
+].sort((a, b) => b.word.length - a.word.length);
+function subtitleSegments(str) {
+  const segments = [];
+  let i = 0, plain = '';
+  while (i < str.length) {
+    const match = SUB_HL.find(({ word }) => str.startsWith(word, i));
+    if (!match) { plain += str[i++]; continue; }
+    if (plain) { segments.push({ word: plain }); plain = ''; }
+    segments.push(match); i += match.word.length;
+  }
+  if (plain) segments.push({ word: plain });
+  return segments;
+}
+function buildSubtitle(c) {
+  const segments = subtitleSegments(c.text.replace(/\s+/g, ' ').trim());
+  const widthAt = (f) => segments.reduce((sum, { word }) => sum + tw(word, f), 0);
+  const max = SUB.w - 72;
+  const size = Math.max(34, Math.min(50, Math.floor(50 * max / Math.max(1, widthAt(font(800, 50))))));
+  const f = font(800, size);
+  let width = 0, left = 0, right = 0;
+  g.save(); g.font = f; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const runs = segments.map(({ word, color, brush }) => {
+    const m = g.measureText(word);
+    const run = { word, color, brush, x: width, w: m.width };
+    left = Math.min(left, width - Math.max(m.actualBoundingBoxLeft || 0, brush ? 6 : 0));
+    right = Math.max(right, width + Math.max(m.actualBoundingBoxRight ?? m.width, m.width + (brush ? 6 : 0)));
+    width += m.width;
+    return run;
+  });
+  g.restore();
+  return { runs, f, size, center: (left + right) / 2, sx: Math.min(1, max / Math.max(1, right - left)) };
+}
+const SUB_LAYOUTS = NOSUB ? [] : CUES.map(buildSubtitle);
+function drawSubtitle(t) {
+  if (NOSUB) return;
+  const i = CUES.findIndex((c) => t >= c.show && t < c.hide);
+  if (i < 0 || !SUB_LAYOUTS[i].runs.length) return;
+  const c = CUES[i], prev = CUES[i - 1], sub = SUB_LAYOUTS[i];
+  const a = prev && prev.hide >= c.show - 0.001 ? 1 : P(t, c.show, 0.08);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  g.beginPath(); g.rect(SUB.x, SUB.y, SUB.w, SUB.h); g.clip();
+  fillRound(SUB.x, SUB.y, SUB.w, SUB.h, 25, C.pill);
+  g.translate(CX, SUB.y + SUB.h / 2); g.scale(sub.sx, 1);
+  for (const run of sub.runs) {
+    if (run.brush) fillRound(run.x - sub.center - 6, 3, run.w + 12, sub.size * 0.42, 6, C.amber);
+  }
+  for (const run of sub.runs) text(run.word, run.x - sub.center, 0, sub.f, run.color || C.ink, 'left');
+  g.restore();
+}
+
+// ---------- 场景替换入口 ----------
+const PANEL = { x: 83, y: 444, w: 914, h: 730, head: 78 };
+const STATIONS = SHOTS.map((shot, index) => {
+  const stop = shot.end ?? SHOTS[index + 1]?.start ?? DURATION;
+  const duration = Math.max(0.01, stop - shot.start);
+  const title = shot.title || `镜头 ${index + 1}`;
+  const terms = [...new Set(list(shot.keywords).filter((w) => typeof w === 'string' && w.trim()))];
+  const cues = list(shot.cues).length ? CUES.filter((c) => shot.cues.includes(c.id))
+    : CUES.filter((c) => c.show < stop && c.hide > shot.start);
+  const rows = [];
+  let row = { items: [], w: 0 };
+  for (const [j, word] of terms.entries()) {
+    const tk = { t: word, c: wordColor(word, j) };
+    const width = chipW(tk);
+    const s = Math.min(1, 740 / width);
+    const w = width * s;
+    if (row.items.length && row.w + w + 24 > 750) {
+      rows.push(row); row = { items: [], w: 0 };
+    }
+    const fallback = shot.start + duration * (0.12 + 0.52 * j / Math.max(1, terms.length - 1));
+    const mark = markTime(word, 'start', fallback);
+    const t0 = mark >= shot.start && mark < stop ? mark : fallback;
+    const x = row.w + (row.items.length ? 24 : 0);
+    row.items.push({ tk, s, x: x + w / 2, t0: Math.max(shot.start, t0 - 0.05) });
+    row.w = x + w;
+  }
+  if (row.items.length) rows.push(row);
+  return { shot, title, rows, cues, duration };
+});
+
+function drawCueDots(cues, t) {
+  if (cues.length < 2) return;
+  const n = cues.length, gap = Math.min(88, 736 / (n - 1)), r = Math.min(16, gap * 0.32);
+  const x = CX - gap * (n - 1) / 2, y = 1235;
+  const current = Math.max(0, cues.findLastIndex((c) => t >= c.show));
+  const progress = current === 0 ? 0 : current - 1 + outC(P(t, cues[current].show, 0.33));
+  g.lineWidth = Math.min(7, r); g.lineCap = 'round';
+  g.strokeStyle = C.ring; g.beginPath(); g.moveTo(x, y); g.lineTo(x + gap * (n - 1), y); g.stroke();
+  g.strokeStyle = C.amber; g.beginPath(); g.moveTo(x, y); g.lineTo(x + gap * progress, y); g.stroke();
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = progress >= i ? C.amber2 : C.ring;
+    g.beginPath(); g.arc(x + gap * i, y, r, 0, TAU); g.fill();
+  }
+}
+function drawKeywords(rows, t, duration) {
+  const scale = Math.min(1, 520 / Math.max(1, rows.length * 116));
+  const center = PANEL.y + PANEL.head + (PANEL.h - PANEL.head) / 2;
+  const bob = FX_DEFAULT ? 1 + 0.035 * Math.sin(t * 1.9) : 1;
+  g.save(); g.translate(CX, center); g.scale(scale * bob, scale * bob);
+  for (const [i, row] of rows.entries()) {
+    const y = (i - (rows.length - 1) / 2) * 116;
+    for (const item of row.items) {
+      const d = Math.min(0.35, duration * 0.55);
+      const a = popA(t, item.t0, d), s = popS(t, item.t0, d);
+      const lift = FX_DEFAULT ? 4 * Math.sin(2.4 * t + item.x * 0.01) * P(t, item.t0 + d, 0.2) : 0;
+      const ring = t > item.t0 + d ? 0.8 * (1 - P(t, item.t0 + d, 0.45)) : 0;
+      chip(item.tk, item.x - row.w / 2, y + lift, item.s * s, a, { ring });
+    }
+  }
+  g.restore();
+}
+function drawNextStation(index, t, start) {
+  const next = STATIONS[index + 1];
+  if (!next) return;
+  downArrow(1283, 1356, t, start);
+  fillRound(99, 1393, 898, 94, 26, C.shadow);
+  fillRound(91, 1384, 898, 94, 26, C.amberL);
+  badge(147, 1431, index + 2, 0.72);
+  fitText(next.title, 197, 1432, font(900, 40), C.ink, 754, 'left');
+}
+function drawStation(t, index) {
+  const { title, shot, rows, cues, duration } = STATIONS[index];
+  heading(index + 1, title);
+  panel(PANEL.x, PANEL.y, PANEL.w, PANEL.h, PANEL.head);
+  if (rows.length) drawKeywords(rows, t, duration);
+  else {
+    const cue = cues.find((c) => t >= c.show && t < c.hide);
+    const copy = shot['要讲清'] || cue?.text || cues[0]?.text || '';
+    if (copy) fitText(copy, CX, 850, font(800, 52), C.ink, 760);
+  }
+  if (FX_DEFAULT) drawCueDots(cues, t);
+  drawNextStation(index, t, shot.start);
+}
+
+// 自定义动效钩子在主体区绘制，先于默认遮罩和固定页眉、字幕。
+function fxBefore(t, index) {}
+function fxAfter(t, index) {}
+const CUTS = SHOTS.slice(1).map(({ start }, i) => ({ time: start, index: i + 1, kind: FX_KINDS[i % FX_KINDS.length] }));
+function paint(t, index, dy = 0) {
+  g.save(); g.translate(0, dy);
+  if (FX_DEFAULT) {
+    const cue = STATIONS[index].cues.find((c) => t >= c.show && t < c.hide);
+    const phase = cue && Number.isFinite(cue.hide) ? P(t, cue.show, Math.max(0.01, cue.hide - cue.show)) : 0;
+    const zoom = 1 + 0.032 * Math.sin(Math.PI * phase) ** 2;
+    g.translate(CX, 896); g.scale(zoom, zoom); g.translate(-CX, -896);
+  }
+  fxBefore(t, index);
+  drawStation(t, index);
+  g.restore();
+}
+function render(t) {
+  动效.resetCtx(g);
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.save(); clipStage();
+  const index = shotIndex(t);
+  const cut = FX_DEFAULT ? CUTS.reduce((nearest, item) => {
+    const d = Math.abs(item.time - t);
+    return d < (nearest ? Math.abs(nearest.time - t) : 0.47) ? item : nearest;
+  }, null) : null;
+  const slide = cut?.kind === 'slide' && t > cut.time - 0.13 && t < cut.time + 0.47;
+  const p = slide ? inOutC(P(t, cut.time - 0.13, 0.60)) : 0;
+  const span = STAGE.bottom - STAGE.top;
+  const drift = span * (slide ? cut.index - 1 + p : index);
+  drawRings(t, drift); drawShapes(t, drift);
+  if (slide) {
+    paint(t, cut.index - 1, -span * p);
+    paint(Math.max(t, cut.time), cut.index, span * (1 - p));
+  } else paint(t, index);
+  g.save(); fxAfter(t, index); g.restore();
+  drawTransition(t, cut?.time, cut?.kind);
+  g.restore();
+  drawHeader(); drawSubtitle(t);
+}
+
+window.DURATION = DURATION;
+window.seek = (t) => render(clamp(t, 0, DURATION));
+render(0);
+window.ready = true;
+</script>
+</body>
+</html>
